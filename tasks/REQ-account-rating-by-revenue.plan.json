@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-account-rating-by-revenue",
+  "summary": "Set Account.Rating to Hot or Cold from AnnualRevenue on every insert and update, and make the existing Task-per-Account creation bulk-safe so 200 Accounts can be inserted in one operation.",
+  "approach": "Extend the existing AccountTrigger (no second trigger on Account) and put the logic, including the routing, in a new `public with sharing class AccountTriggerHandler`.\n\n1. Routing: the trigger keeps its name and event list, and its body is one unconditional statement: `AccountTriggerHandler.handle(Trigger.operationType, Trigger.new, Trigger.newMap);`. `public static void handle(TriggerOperation operation, List<Account> newAccounts, Map<Id, Account> newAccountsById)` routes BEFORE_INSERT and BEFORE_UPDATE to setRating and AFTER_INSERT to createTasks. Any other operation does nothing and must not touch the collections, which are null on delete events. `if` blocks in the trigger were rejected: Code Analyzer reports pmd:AvoidLogicInTrigger.\n\n2. Rating: `public static void setRating(List<Account> accounts)`, called by handle before insert and before update. Rating = 'Hot' when AnnualRevenue != null and AnnualRevenue >= 1000000, otherwise 'Cold'. The comparison is exact, with no rounding (human decision): the check-only validation showed that pipeline-dev stores 999,999.99 as entered, although the field is Currency(18, 0). It sets Rating in memory, with no SOQL or DML, on every save without comparing old values, so a Rating set by hand is always replaced. Threshold and values are named constants.\n\n3. Tasks: the trigger called the @future method FutureTaskCreator.createFutureTask once per Account, which breaks the limit of 50 future calls at 200 records. Replace that loop with one call from handle to `@future public static void createTasks(Set<Id> accountIds)`, passing newAccountsById.keySet(). It builds one Task per id (WhatId = the Account, Subject = 'Task created in a future Method') and inserts the list once with `Database.insert(tasks, false, AccessLevel.USER_MODE)`. allOrNone=false keeps today's isolation between Tasks; log each failed SaveResult with System.debug(LoggingLevel.ERROR, ...). No callout=true: there is no callout.\n\nTaskTrigger was read from the org by query (runs/account-rating-by-revenue/all-triggers.json), not retrieved. Its only logic runs on after update (FutureTaskCreator.handleTaskCheckboxUpdate), so inserting 200 Tasks in one DML triggers no logic there.\n\nDecision: FutureTaskCreator is not modified. Making createFutureTask accept a list was rejected: it would bring the class's unrelated methods under the sharing, user-mode and coverage rules, and updateUserFlag in user mode could stop ordinary users' completed Tasks from updating User.Task_Done__c. createFutureTask is no longer called by AccountTrigger; removing it is outside this task.\n\nTests: rating-update tests may use @TestSetup Accounts. Tests that count Tasks insert their Accounts between Test.startTest and Test.stopTest, then query Tasks by WhatId. Always assert on re-queried records. Give bulk Accounts distinct names.",
+  "files": [
+    {
+      "path": "force-app/main/default/classes/AccountTriggerHandler.cls",
+      "agent": "dev-apex",
+      "action": "create",
+      "purpose": "handle routes by TriggerOperation; setRating applies the revenue rule in memory to the exact revenue; the @future createTasks inserts one Task per Account with a single DML in user mode."
+    },
+    {
+      "path": "force-app/main/default/triggers/AccountTrigger.trigger",
+      "agent": "dev-apex",
+      "action": "modify",
+      "purpose": "Replace the body, including the future call per record, with one unconditional call to AccountTriggerHandler.handle; no logic in the trigger."
+    },
+    {
+      "path": "force-app/main/default/classes/AccountTriggerHandlerTest.cls",
+      "agent": "dev-tests",
+      "action": "create",
+      "purpose": "Prove all 11 criteria (3 uses 999,999; 4 uses 999,999.99 and asserts stored AnnualRevenue 999,999.99 and Cold), plus taskFailureDoesNotBlockOthers: insert two Accounts, delete one before Test.stopTest, assert the survivor has one Task."
+    }
+  ],
+  "verification": [
+    {"criterion": 1, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertAtThresholdIsHot"},
+    {"criterion": 2, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertAboveThresholdIsHot"},
+    {"criterion": 3, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertJustBelowThresholdIsCold"},
+    {"criterion": 4, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertWithCentsBelowThresholdIsCold"},
+    {"criterion": 5, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertWithoutRevenueIsCold"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.updateToThresholdOrAboveTurnsHot"},
+    {"criterion": 7, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.updateBelowThresholdOrClearedTurnsCold"},
+    {"criterion": 8, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.manualRatingIsReplacedOnSave"},
+    {"criterion": 9, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.bulkInsertSetsRating"},
+    {"criterion": 10, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.bulkUpdateCrossingThresholdSetsRating"},
+    {"criterion": 11, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.bulkInsertCreatesOneTaskPerAccount"}
+  ],
+  "test_classes": ["AccountTriggerHandlerTest"],
+  "risks": [
+    "AnnualRevenue is a scale-0 field, so the UI may display a stored 999,999.99 as 1,000,000 while Rating is Cold, because Rating follows the stored value. The display was not verified.",
+    "Existing Accounts keep their current Rating until they are next saved; there is no backfill.",
+    "The Task insert now runs in user mode (it ran in system mode): a user who can create Accounts but lacks create access to Tasks would get no Task, only a logged error.",
+    "As today, inserting Accounts from a future method or batch Apex fails, because the trigger calls an @future method and those contexts do not allow it. This task does not change that.",
+    "If the org uses multiple currencies, AnnualRevenue is compared in each record's own currency, without conversion.",
+    "Any Flow or other automation that sets Rating after the before trigger could override the rule; the tests would show it for active automation in the dev org.",
+    "FutureTaskCreator.cls was retrieved but is not changed or needed by this plan. If it is committed, Code Analyzer scans all of force-app and may fail on its existing code (no sharing declaration, no user mode)."
+  ],
+  "retrieved": [
+    "force-app/main/default/triggers/AccountTrigger.trigger",
+    "force-app/main/default/classes/FutureTaskCreator.cls"
+  ]
+}
