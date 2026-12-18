@@ -185,6 +185,37 @@ def test_bad_plans_are_refused(repo: Path, plan: dict, mutate, message: str) -> 
     assert any(message in p for p in problems), problems
 
 
+def requirement_task(task: dict) -> dict:
+    """A written requirement: no closed-loop criterion."""
+    t = copy.deepcopy(task)
+    t.update(id="REQ-loss-reason", source="requirement",
+             origin={"text_sha256": "0" * 64, "created_at": "2026-12-18T15:00:00+00:00"},
+             triage={"basis": "requirement", "reason": "Confirmed by a person.",
+                     "confirmed_at": "2026-12-18T15:05:00+00:00"})
+    t.pop("rule")
+    t["acceptance"] = t["acceptance"][:2] + ["Changing 200 opportunities at once keeps the values valid."]
+    return t
+
+
+def test_requirements_have_no_closed_loop(task: dict, plan: dict) -> None:
+    """Found before the first real requirement run: the last criterion of a requirement is a real
+    behaviour, so mapping it to the re-assessment would let it through without a test."""
+    req = requirement_task(task)
+    plan = {**copy.deepcopy(plan), "task_id": req["id"]}
+    problems = cs.check_plan(plan, req)
+    assert any("criterion 3 needs a test, not only the re-assessment" in p for p in problems), problems
+    assert not any("closed loop" in p for p in problems)
+    plan["verification"][2] = {"criterion": 3, "verified_by": "apex-test",
+                               "reference": "OpportunityLossReasonTest.bulkOf200"}
+    assert cs.check_plan(plan, req) == []
+
+
+def test_closed_loop_is_recognised_by_its_wording() -> None:
+    assert cs.is_closed_loop("Org Assessment check BR-07.2 reports met when the assessment is run again.")
+    assert not cs.is_closed_loop("Inserting 200 Accounts in one operation saves all of them.")
+    assert not cs.is_closed_loop("Org Assessment check reports are archived.")
+
+
 def test_apex_code_needs_tests(repo: Path, plan: dict) -> None:
     plan["files"] = [{"path": SRC + "classes/LossReasonService.cls", "agent": "dev-apex",
                       "action": "create", "purpose": "service"}]

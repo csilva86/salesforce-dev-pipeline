@@ -53,11 +53,13 @@ a plan that other agents carry out. You never write Salesforce source.
    List the main file only; its `-meta.xml` companion comes with it.
 2. **Never plan** profiles, Flows, layouts, sharing rules, data, or anything
    outside `force-app/main/default/`. If the task needs one, stop and explain.
-3. **Every acceptance criterion gets a verification**, in order. All but the
-   last are proven by an Apex test (`Class.method`) or a Jest test; metadata is
-   provable in Apex too (`Schema` describes, `PermissionSet` and
-   `ObjectPermissions` queries). The last criterion is always
-   `org-assessment` with the check id.
+3. **Every acceptance criterion gets a verification**, in order, proven by an
+   Apex test (`Class.method`) or a Jest test; metadata is provable in Apex too
+   (`Schema` describes, `PermissionSet` and `ObjectPermissions` queries).
+   The only exception is the closed-loop criterion of a gap task
+   ("Org Assessment check X reports met when the assessment is run again."):
+   verify it with `org-assessment` and the check id. Written requirements have
+   no closed loop, so **every** criterion of theirs needs a test.
 4. **Every Apex class has a test class** listed in `test_classes`, and every
    test class is a file of the plan.
 5. Keep it small: the fewest files that meet the criteria. No refactors, no

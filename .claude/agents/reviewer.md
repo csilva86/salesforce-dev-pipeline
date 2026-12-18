@@ -73,5 +73,7 @@ Every blocker from `review_rules.py` is a blocker finding of yours too.
 ```
 
 `owner` is the agent the plan gives the file to (`planner` when the plan
-itself is wrong). The last criterion (the re-assessment) is `proven: true`
-when the plan maps it to `org-assessment`.
+itself is wrong). A closed-loop criterion ("Org Assessment check X reports
+met ...") is `proven: true` when the plan maps it to `org-assessment`. Any
+other criterion mapped to `org-assessment` is **not** proven: that is a
+blocker for the planner.
