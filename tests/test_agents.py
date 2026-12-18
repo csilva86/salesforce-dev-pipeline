@@ -156,11 +156,13 @@ def test_skill_runs_the_scope_checks() -> None:
 def test_every_skill_command_passes_the_guard(tmp_path: Path) -> None:
     """The orchestrator's own script never runs into the guardrails."""
     (tmp_path / "pipeline.config.json").write_text('{"devOrgAlias": "pipeline-dev"}', encoding="utf-8")
+    subprocess.run(["git", "init", "-q", "-b", "pipeline/GAP-BR-07.2"], cwd=tmp_path, check=True)
     cmds = skill_commands()
     assert len(cmds) >= 10
     for cmd in cmds:
         concrete = (cmd.replace("<TASK_ID>", "GAP-BR-07.2").replace("<path>", "../gaps.json")
-                    .replace("<Type:Name list>", "CustomField:Opportunity.Loss_Reason__c"))
+                    .replace("<Type:Name list>", "CustomField:Opportunity.Loss_Reason__c")
+                    .replace("<title>", "[pipeline] GAP-BR-07.2: Loss reason values"))
         concrete = re.sub(r"<[^>]+>", "x", concrete)
         event = json.dumps({"tool_name": "Bash", "tool_input": {"command": concrete}})
         result = subprocess.run(
@@ -172,8 +174,18 @@ def test_every_skill_command_passes_the_guard(tmp_path: Path) -> None:
 
 def test_skill_never_tells_the_orchestrator_to_do_human_steps() -> None:
     for cmd in skill_commands():
-        for forbidden in (" confirm ", "deploy start", "git commit", "git push", "org login"):
+        for forbidden in (" confirm ", "deploy start", "org login", "pr merge", "push origin main", "--force"):
             assert forbidden not in f" {cmd} ", cmd
+
+
+def test_skill_asks_before_publishing() -> None:
+    _, body = frontmatter(SKILL)
+    ask = body.index("Posso fazer o commit, enviar a branch e abrir o PR?")
+    first_commit = next(i for i in (body.find("git commit"),) if i >= 0)
+    assert ask < first_commit, "the human is asked before the first commit"
+    assert "Wait for a clear yes" in body
+    assert any("validate_run.py <TASK_ID>" in c for c in skill_commands())
+    assert any(c.startswith("gh pr create --base main --head pipeline/<TASK_ID>") for c in skill_commands())
 
 
 def test_planner_example_is_a_valid_plan() -> None:

@@ -258,3 +258,78 @@ def test_readme_examples_match_the_real_hook(project: Path) -> None:
         result = run_hook(project, bash(command))
         assert result.returncode == 2
         assert result.stderr.strip() == expected
+
+
+# --- git and gh (M4) ---------------------------------------------------------------
+
+
+def on_branch(project: Path, branch: str) -> Path:
+    subprocess.run(["git", "init", "-q", "-b", branch], cwd=project, check=True)
+    return project
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git status --porcelain",
+        "git add force-app tasks/GAP-BR-07.2.json",
+        'git commit -m "pipeline: GAP-BR-07.2"',
+        "git push -u origin pipeline/GAP-BR-07.2",
+        "GIT_TERMINAL_PROMPT=0 git push -u origin pipeline/GAP-BR-07.2",
+        "git push origin pipeline/GAP-BR-07.2:pipeline/GAP-BR-07.2",
+        "GIT_TERMINAL_PROMPT=0 git -c credential.interactive=never fetch origin",
+        "git switch -c pipeline/GAP-BR-07.2 origin/main",
+        "gh pr create --base main --head pipeline/GAP-BR-07.2 --title x --body-file tasks/GAP-BR-07.2.pr.md",
+        "gh pr view --web",
+        "gh pr checks",
+        "gh auth status",
+    ],
+)
+def test_git_and_gh_allowed_on_a_pipeline_branch(project: Path, command: str) -> None:
+    on_branch(project, "pipeline/GAP-BR-07.2")
+    result = run_hook(project, bash(command))
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "command,reason",
+    [
+        ("git push origin main", "only pipeline/*"),
+        ("git push -u origin HEAD", "only pipeline/*"),
+        ("git push origin pipeline/GAP-1:main", "only pipeline/*"),
+        ("git push --force origin pipeline/GAP-BR-07.2", "force"),
+        ("git push --force-with-lease origin pipeline/GAP-BR-07.2", "force"),
+        ("git push origin --delete pipeline/GAP-BR-07.2", "force pushes, deletes"),
+        ("git push", "exactly one branch"),
+        ("git push upstream pipeline/GAP-BR-07.2", "exactly one branch"),
+        ("git reset --hard origin/main", "git reset"),
+        ("git rebase main", "git rebase"),
+        ("git merge pipeline/GAP-BR-07.2", "git merge"),
+        ("git config core.hooksPath /tmp", "git config"),
+        ("git -c core.hooksPath=/tmp commit -m x", "redirect hooks"),
+        ("git -C ../other commit -m x", "no -C"),
+        ("git branch -D main", "main is protected"),
+        ("GIT_DIR=/tmp/x git status", "GIT_DIR"),
+        ("gh pr merge 3 --squash", "Merging is the human's"),
+        ("gh api repos/x/y/pulls/3/merge -X PUT", "gh api"),
+        ("gh repo edit --default-branch x", "gh repo"),
+        ("gh pr create --base main --title x --body y", "--head pipeline/"),
+        ("gh pr create --base dev --head pipeline/GAP-1 --title x --body y", "--base main"),
+    ],
+)
+def test_git_and_gh_blocked(project: Path, command: str, reason: str) -> None:
+    on_branch(project, "pipeline/GAP-BR-07.2")
+    result = run_hook(project, bash(command))
+    assert result.returncode == 2, f"not blocked: {command}"
+    assert reason.lower() in result.stderr.lower(), result.stderr
+
+
+@pytest.mark.parametrize("branch", ["main", "m4-validation", "feature/x"])
+def test_commits_only_on_pipeline_branches(project: Path, branch: str) -> None:
+    on_branch(project, branch)
+    result = run_hook(project, bash('git commit -m "x"'))
+    assert result.returncode == 2 and "pipeline/*" in result.stderr
+
+
+def test_commit_outside_a_repository_is_blocked(project: Path) -> None:
+    assert run_hook(project, bash('git commit -m "x"')).returncode == 2

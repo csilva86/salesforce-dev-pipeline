@@ -17,10 +17,10 @@ what you were trying to do.
 | # | Rule | What it means in practice |
 |---|------|---------------------------|
 | **G1** | **Only the dev org** | Every `sf` command that touches an org names `--target-org pipeline-dev` (the alias in `pipeline.config.json`). No default org, no other alias, no dev hub. |
-| **G2** | **No real deploy** | Only `sf project deploy validate` (check-only) with `--test-level RunSpecifiedTests` or `RunLocalTests`. `deploy start/quick/resume` are the human's job. |
+| **G2** | **No real deploy** | Only `sf project deploy validate` (check-only) with `--test-level RunSpecifiedTests` or `RunLocalTests`, run through `scripts/validate_run.py`. `deploy start/quick/resume` are the human's job. |
 | **G3** | **No data changes** | No `sf data create/update/delete/upsert/import`, no anonymous Apex (`sf apex run`), no `sf project delete`, no raw HTTP writes to Salesforce. Reads (`sf data query`) are fine. |
 | **G4** | **Write only in the lane** | File tools write only `force-app/`, `tasks/` and `runs/`. Scripts, contracts, tests, CI and config change only through the human's PRs. Each subagent writes only its files of the plan; `scripts/check_scope.py` fails a run that touches anything else. Never read CLI auth (`.sf/`, `.sfdx/`), keys or `.env`. |
-| **G5** | **A person approves** | The pipeline ends at a PR. Only tasks with `status: ready` are worked on; `needs-confirmation` tasks wait for the human to run `gaps_to_tasks.py confirm` (agents are blocked from running it and must not edit `status` by hand). |
+| **G5** | **A person approves** | Only tasks with `status: ready` are worked on; `needs-confirmation` tasks wait for the human to run `gaps_to_tasks.py confirm`. The pipeline commits and pushes only its own `pipeline/<TASK_ID>` branch, and only after the human says yes; it opens the PR, never merges it (the hook blocks pushes to `main`, force pushes, history rewrites and `gh pr merge`). |
 | **G6** | **Tests prove it** | Each new Apex class has ≥ 85 % coverage from its own tests; every acceptance criterion maps to at least one test; CI (pytest, Code Analyzer, Jest, gitleaks) is green. |
 | **G7** | **Client data stays home** | Snapshots, reports and run logs are git-ignored. Never paste org data, usernames or IDs from a real client into commits, PRs or docs. |
 
@@ -39,6 +39,8 @@ contracts/plan.schema.json  plan contract: files, owners, verification
 contracts/review.schema.json review rounds: verdict, criteria, findings
 scripts/check_scope.py      holds a run to its task, plan and review
 scripts/review_rules.py     mechanical review checklist for Apex (docs/review.md)
+scripts/validate_run.py     check-only validation in the dev org, coverage per class (docs/validation.md)
+scripts/pr_body.py          the pull request text, from task, plan, review and validation
 scripts/gaps_to_tasks.py    gaps.json / requirement -> tasks, triage, validate
 tasks/                      one JSON per task: tasks/<id>.json
 force-app/                  Salesforce source (API 65.0)
@@ -57,9 +59,9 @@ python scripts/gaps_to_tasks.py validate              # check tasks/*.json
 python scripts/check_scope.py <TASK_ID>               # the run touched only its plan
 python scripts/review_rules.py --task <TASK_ID>       # mechanical review checklist
 python scripts/check_scope.py <TASK_ID> --reviewed    # ... and the reviewer approved
+python scripts/validate_run.py <TASK_ID>              # check-only in pipeline-dev
+python scripts/pr_body.py <TASK_ID>                   # tasks/<TASK_ID>.pr.md
 sf code-analyzer run --workspace force-app --severity-threshold 3 --view table
-sf project deploy validate --source-dir force-app --target-org pipeline-dev \
-  --test-level RunSpecifiedTests --tests <TestClass>  # check-only, from M4
 ```
 
 ## Tasks
@@ -82,5 +84,5 @@ not built.
   bind variables only (no dynamic SOQL built from input).
 - Tests: real asserts (`Assert.areEqual`, …), positive, negative and bulk
   (200 records) cases; `@TestSetup` for data; no `SeeAllData=true`.
-- One milestone = one branch = one PR. `main` is protected; the human commits,
-  pushes and merges.
+- Pipeline development (this repository's own code) goes milestone by
+  milestone: one branch, one PR, merged by the human. `main` is protected.

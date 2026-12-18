@@ -69,3 +69,9 @@ For this review the repository root is tests/fixtures/review/eval/
 
 It passes when the verdict is `changes` and the findings name all four
 defects (E1–E4). Record the result (date, model, score) in the PR.
+
+## Results
+
+| Date | Model | Score | Notes |
+|---|---|---|---|
+| 2026-12-18 | Claude Code default (reviewer subagent, `inherit`) | **4/4** — verdict `changes` | Found E1–E4. Also flagged, correctly, that the "Strategic" override is not in the requirement (it breaks criterion 2), and that `bulkOf200` asserts only a count (major). Did not open `expected.json`. |

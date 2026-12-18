@@ -7,9 +7,10 @@ requirement), plans the change, writes Apex / LWC / metadata with tests, has a
 read-only reviewer check it, validates it **check-only** against a Developer
 org and opens a pull request. A human reviews, merges and deploys.
 
-> Status: **M3 — Reviewer.** `/develop` takes a ready task through a planner,
-> four developer subagents and an independent, read-only reviewer to local,
-> checked and approved code. The check-only validation and the PR arrive in M4.
+> Status: **M4 — Validation and pull request.** `/develop` takes a ready task
+> through a planner, four developer subagents, an independent read-only
+> reviewer and a check-only validation in the dev org, and opens a pull
+> request with the evidence once you say yes. You merge and deploy.
 
 ## Guardrails first
 
@@ -22,7 +23,7 @@ that blocks anything outside the pipeline's lane and fails closed:
 | G2 | No real deploy — only `sf project deploy validate` with tests | hook + deny list |
 | G3 | No data changes, no anonymous Apex, no metadata deletes | hook + deny list |
 | G4 | Agents write only `force-app/`, `tasks/`, `runs/` — and only their files of the plan | hook + `check_scope.py` |
-| G5 | Only `ready` tasks are worked on; a person confirms the rest and approves the PR | hook + schema |
+| G5 | Only `ready` tasks are worked on; the PR is opened only after you say yes, and merged only by you | hook + schema |
 | G6 | Tests prove it: a test per criterion, ≥ 85 % per new class, CI green | plan + `check_scope.py`, validation (M4), CI |
 | G7 | Client data stays local (git-ignored) | `.gitignore` + gitleaks |
 
@@ -37,6 +38,9 @@ $ sf data query --query "SELECT Id FROM Account" --target-org production
 
 $ bash -c "sf apex run --file fix.apex"
 [guard_sf] BLOCKED: Found `sf` in a place the guard cannot check (subshell, script, variable). Run each `sf` command directly.
+
+$ git push origin main
+[guard_sf] BLOCKED: G5: the pipeline pushes only pipeline/* branches; main is merged by a person.
 ```
 
 `tests/test_guard_sf.py` runs the real hook against 100+ allowed and blocked
@@ -66,8 +70,11 @@ The planner writes `tasks/GAP-BR-07.2.plan.json` (files, owner agent, the
 test for each acceptance criterion); `dev-metadata`, `dev-apex`, `dev-lwc` and
 `dev-tests` write only their files; `check_scope.py`, Code Analyzer and Jest
 check the result on a `pipeline/GAP-BR-07.2` branch; the read-only `reviewer`
-approves or sends findings back to each file's owner. See
-[docs/agents.md](docs/agents.md) and [docs/review.md](docs/review.md).
+approves or sends findings back to each file's owner; `validate_run.py` runs a
+check-only deploy in `pipeline-dev` with the plan's tests and an 85 % coverage
+floor per class; and, after you say yes, the pipeline pushes
+`pipeline/GAP-BR-07.2` and opens the PR. See [docs/agents.md](docs/agents.md),
+[docs/review.md](docs/review.md) and [docs/validation.md](docs/validation.md).
 
 ## Quick start
 
@@ -98,8 +105,8 @@ CI never authenticates to an org.
 | M0 | Foundation: repo, guard hook + tests, CI |
 | M1 | Task contract and triage (`gaps.json` → `tasks/*.json`) |
 | M2 | Planner and developer subagents (local code only) |
-| **M3** | Read-only reviewer — Gate 2: rejects planted bad code |
-| M4 | Check-only validation in the dev org and PR via `gh` |
+| M3 | Read-only reviewer — Gate 2: rejects planted bad code (reviewer eval: 4/4) |
+| **M4** | Check-only validation in the dev org and PR via `gh` |
 | M5 | Closed loop with a real gap, re-checked by Org Assessment |
 | M6 | Showcase |
 

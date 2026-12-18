@@ -11,6 +11,7 @@
 | Salesforce CLI | 2.162.7 or later | `sf --version` |
 | Code Analyzer plugin | 5.17.0 | `sf plugins` |
 | Claude Code | current | `claude --version` |
+| GitHub CLI (`gh`), signed in | current | `gh auth status` |
 
 ```bash
 npm install --global @salesforce/cli
@@ -27,6 +28,16 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 npm run test:unit
 ```
+
+## GitHub CLI (for the pull requests)
+
+```bash
+winget install --id GitHub.cli     # Windows; see https://cli.github.com for others
+gh auth login                      # once, in your own terminal
+```
+
+Without `gh`, `/develop` stops before the push and gives you the branch and
+`tasks/<TASK_ID>.pr.md` to open the PR yourself.
 
 ## Authorise the dev org (human only)
 
