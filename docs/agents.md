@@ -5,13 +5,16 @@
    │
    ├─ gaps_to_tasks.py ─────────► tasks/<id>.json         (triage; a person confirms what is unclear)
    ├─ git switch -c pipeline/<id> origin/main
-   ├─ planner ──────────────────► tasks/<id>.plan.json    check_scope.py --plan-only
+   ├─ planner ──────────────────► tasks/<id>.plan.json    (RETRIEVE: → sf project retrieve start → planner again)
+   │                                                       check_scope.py --plan-only
    ├─ dev-metadata ─┐
    ├─ dev-apex      ├───────────► force-app/main/default/**
    ├─ dev-lwc       │
    ├─ dev-tests ────┘
-   ├─ check_scope.py · Code Analyzer · Jest · validate     (fixes go back to the file's owner, ≤ 2 rounds)
-   └─ report ──► the human           (M3: reviewer · M4: check-only validation and PR)
+   ├─ check_scope.py · review_rules.py · Code Analyzer · Jest · validate   (fixes go back to the owner)
+   ├─ reviewer (read-only) ─────► tasks/<id>.review.json   changes → owners → checks → next round (≤ 2)
+   ├─ check_scope.py --reviewed                            (gate for M4)
+   └─ report ──► the human           (M4: check-only validation and PR)
 ```
 
 ## Who does what
@@ -24,9 +27,19 @@
 | `dev-apex` | Read, Grep, Glob, Write, Edit | `classes/*.cls` (not tests), `triggers/*` |
 | `dev-lwc` | Read, Grep, Glob, Write, Edit | `lwc/<name>/*` (not `__tests__`) |
 | `dev-tests` | Read, Grep, Glob, Write, Edit | `classes/*Test.cls`, `lwc/<name>/__tests__/*` |
+| `reviewer` | Read, Grep, Glob | nothing: returns a review round as JSON ([docs/review.md](review.md)) |
 
 No subagent has a shell, so none of them can reach an org. Triage is a
 script (`gaps_to_tasks.py`), not an agent: it is deterministic and tested.
+
+## The org's real state
+
+The planner never invents metadata that should already exist. When the plan
+would modify a field, object or permission set that is not in `force-app/`,
+it answers `RETRIEVE: <Type>:<Name>, ...`; the orchestrator runs
+`sf project retrieve start --metadata ... --target-org pipeline-dev` and calls
+it again, and the plan lists those files under `retrieved`. If the org does
+not have them either, the run stops: the task does not match the org.
 
 ## The plan
 

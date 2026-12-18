@@ -3,6 +3,7 @@
 
     python scripts/check_scope.py <TASK_ID> [--base origin/main]
     python scripts/check_scope.py <TASK_ID> --plan-only     # before the developers start
+    python scripts/check_scope.py <TASK_ID> --reviewed      # and the reviewer approved (gate for M4)
 
 Checks, and exits 1 on any problem:
 
@@ -13,7 +14,10 @@ Checks, and exits 1 on any problem:
   3. every file changed since --base (committed, staged, unstaged or
      untracked) is either under tasks/ or a file of the plan (or its
      -meta.xml companion). Anything else is outside the run's lane;
-  4. every file the plan creates exists, and every file it modifies changed.
+  4. every file the plan creates exists, and every file it modifies changed;
+  5. with --reviewed: tasks/<TASK_ID>.review.json matches the review contract,
+     its last round approves within the allowed number of rounds, and
+     review_rules.py finds no blocker in the plan's Apex files right now.
 
 The guard hook blocks most writes outside force-app/, tasks/ and runs/;
 this script catches what a hook cannot see (shell redirections, a file the
@@ -37,6 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gaps_to_tasks as g2t  # noqa: E402
 
 PLAN_SCHEMA = ROOT / "contracts" / "plan.schema.json"
+REVIEW_SCHEMA = ROOT / "contracts" / "review.schema.json"
 SRC = "force-app/main/default/"
 NAME = r"[A-Za-z][A-Za-z0-9_]{0,79}"
 
@@ -172,12 +177,15 @@ def changed_files(root: Path, base: str) -> list[str]:
 
 def check_changes(changed: list[str], plan: dict, root: Path) -> list[str]:
     planned = {f["path"]: f for f in plan["files"]}
+    retrieved = set(plan.get("retrieved") or [])
     problems = []
     for path in changed:
         if path.startswith("tasks/"):
             continue
         base = path[: -len(META_SUFFIX)] if path.endswith(META_SUFFIX) else None
         if path in planned or (base and base in planned):
+            continue
+        if path in retrieved or (base and base in retrieved):
             continue
         if path.startswith(SRC):
             problems.append(f"changed but not in the plan: {path}")
@@ -192,10 +200,51 @@ def check_changes(changed: list[str], plan: dict, root: Path) -> list[str]:
     return problems
 
 
+# --------------------------------------------------------------------- review gate
+
+
+def review_rounds_allowed(root: Path) -> int:
+    try:
+        rounds = json.loads((root / "pipeline.config.json").read_text(encoding="utf-8"))["reviewRounds"]
+        return int(rounds) + 1  # n rounds of changes, then the approving round
+    except (OSError, ValueError, KeyError, TypeError):
+        return 3
+
+
+def check_review(root: Path, task_id: str, plan: dict) -> list[str]:
+    import review_rules
+
+    problems: list[str] = []
+    review = _load_json(root / "tasks" / f"{task_id}.review.json", "review", problems)
+    if review is None:
+        return problems
+    v = Draft202012Validator(json.loads(REVIEW_SCHEMA.read_text(encoding="utf-8")))
+    errors = [f"review: {'/'.join(map(str, e.absolute_path)) or '(review)'}: {e.message}"
+              for e in sorted(v.iter_errors(review), key=lambda e: list(map(str, e.absolute_path)))]
+    if errors:
+        return errors
+    if review["task_id"] != task_id:
+        problems.append(f"review: task_id {review['task_id']} does not match {task_id}")
+    numbers = [r["round"] for r in review["rounds"]]
+    if numbers != list(range(1, len(numbers) + 1)):
+        problems.append(f"review: rounds must be numbered 1..n in order (got {numbers})")
+    allowed = review_rounds_allowed(root)
+    if len(numbers) > allowed:
+        problems.append(f"review: {len(numbers)} rounds, more than the {allowed} allowed")
+    last = review["rounds"][-1]
+    if last["verdict"] != "approve":
+        problems.append(f"review: the last round ({last['round']}) asks for changes; the reviewer has not approved")
+    files = [root / f["path"] for f in plan["files"] if f["path"].endswith((".cls", ".trigger"))]
+    blockers = [f for f in review_rules.run(files) if f.severity == "blocker"]
+    for b in blockers:
+        problems.append(f"review_rules: {b.rule} {b.file}:{b.line} {b.message}")
+    return problems
+
+
 # --------------------------------------------------------------------- entry points
 
 
-def check(root: Path, task_id: str, base: str, plan_only: bool = False) -> list[str]:
+def check(root: Path, task_id: str, base: str, plan_only: bool = False, reviewed: bool = False) -> list[str]:
     problems: list[str] = []
     task = _load_json(root / "tasks" / f"{task_id}.json", "task", problems)
     plan = _load_json(root / "tasks" / f"{task_id}.plan.json", "plan", problems)
@@ -212,7 +261,10 @@ def check(root: Path, task_id: str, base: str, plan_only: bool = False) -> list[
         changed = changed_files(root, base)
     except RuntimeError as exc:
         return problems + [str(exc)]
-    return problems + check_changes(changed, plan, root)
+    problems += check_changes(changed, plan, root)
+    if reviewed:
+        problems += check_review(root, task_id, plan)
+    return problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -220,8 +272,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("task_id")
     p.add_argument("--base", default="origin/main", help="git ref the run started from (default: origin/main)")
     p.add_argument("--plan-only", action="store_true", help="check the task and the plan, not the changes")
+    p.add_argument("--reviewed", action="store_true", help="also require an approving review")
     args = p.parse_args(argv)
-    problems = check(ROOT, args.task_id, args.base, args.plan_only)
+    if args.plan_only and args.reviewed:
+        p.error("--plan-only and --reviewed exclude each other")
+    problems = check(ROOT, args.task_id, args.base, args.plan_only, args.reviewed)
     if problems:
         print(f"{args.task_id}: {len(problems)} problem(s)")
         for prob in problems:
@@ -229,6 +284,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if args.plan_only:
         print(f"{args.task_id}: plan valid (task ready, files assigned to the right agents, every criterion verified).")
+    elif args.reviewed:
+        print(f"{args.task_id}: in scope and approved by the reviewer: ready for validation.")
     else:
         print(f"{args.task_id}: in scope (task ready, plan valid, every change planned).")
     return 0

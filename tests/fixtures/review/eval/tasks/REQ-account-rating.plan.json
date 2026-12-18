@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-account-rating",
+  "summary": "AccountRater sets Rating from AnnualRevenue in bulk.",
+  "approach": "A service class rates a list of accounts and saves only the changed ones in user mode; tests cover Hot, Cold and 200 records.",
+  "files": [
+    {
+      "path": "force-app/main/default/classes/AccountRater.cls",
+      "agent": "dev-apex",
+      "action": "create",
+      "purpose": "Rating logic."
+    },
+    {
+      "path": "force-app/main/default/classes/AccountRaterTest.cls",
+      "agent": "dev-tests",
+      "action": "create",
+      "purpose": "Prove the criteria."
+    }
+  ],
+  "verification": [
+    {
+      "criterion": 1,
+      "verified_by": "apex-test",
+      "reference": "AccountRaterTest.hotAboveThreshold"
+    },
+    {
+      "criterion": 2,
+      "verified_by": "apex-test",
+      "reference": "AccountRaterTest.coldBelowThreshold"
+    },
+    {
+      "criterion": 3,
+      "verified_by": "apex-test",
+      "reference": "AccountRaterTest.bulkOf200"
+    },
+    {
+      "criterion": 4,
+      "verified_by": "org-assessment",
+      "reference": "BR-11.1"
+    }
+  ],
+  "test_classes": [
+    "AccountRaterTest"
+  ]
+}

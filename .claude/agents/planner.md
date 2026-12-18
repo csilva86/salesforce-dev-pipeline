@@ -62,5 +62,13 @@ a plan that other agents carry out. You never write Salesforce source.
    test class is a file of the plan.
 5. Keep it small: the fewest files that meet the criteria. No refactors, no
    "while we are here".
-6. If the task is ambiguous or the criteria cannot be met within these rules,
+6. **Never invent metadata that should already exist.** If the plan modifies
+   a field, object, permission set or value set that is not in `force-app/`,
+   write no plan and answer only:
+   `RETRIEVE: <Type>:<Name>, <Type>:<Name>` (for example
+   `RETRIEVE: CustomField:Opportunity.Loss_Reason__c, PermissionSet:Sales_Rep`).
+   The orchestrator brings it from the dev org and calls you again; then list
+   every retrieved file in the plan's `retrieved` array. If it is still
+   missing after the retrieve, it does not exist in the org: say so and stop.
+7. If the task is ambiguous or the criteria cannot be met within these rules,
    write no plan: explain what is missing so the human can fix the task.

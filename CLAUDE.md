@@ -32,11 +32,13 @@ print, store or commit credentials of any kind.
 ```
 .claude/hooks/guard_sf.py   guardrail hook (tests: tests/test_guard_sf.py)
 .claude/settings.json       hook wiring + deny list
-.claude/agents/             planner, dev-metadata, dev-apex, dev-lwc, dev-tests (docs/agents.md)
+.claude/agents/             planner, dev-metadata, dev-apex, dev-lwc, dev-tests, reviewer (docs/agents.md)
 .claude/skills/develop/     /develop orchestrator
 contracts/task.schema.json  task contract (docs/tasks.md)
 contracts/plan.schema.json  plan contract: files, owners, verification
-scripts/check_scope.py      holds a run to its task and plan
+contracts/review.schema.json review rounds: verdict, criteria, findings
+scripts/check_scope.py      holds a run to its task, plan and review
+scripts/review_rules.py     mechanical review checklist for Apex (docs/review.md)
 scripts/gaps_to_tasks.py    gaps.json / requirement -> tasks, triage, validate
 tasks/                      one JSON per task: tasks/<id>.json
 force-app/                  Salesforce source (API 65.0)
@@ -53,6 +55,8 @@ npm run test:unit                                     # LWC Jest tests
 python scripts/gaps_to_tasks.py from-gaps <gaps.json> # gaps -> tasks/ (never overwrites)
 python scripts/gaps_to_tasks.py validate              # check tasks/*.json
 python scripts/check_scope.py <TASK_ID>               # the run touched only its plan
+python scripts/review_rules.py --task <TASK_ID>       # mechanical review checklist
+python scripts/check_scope.py <TASK_ID> --reviewed    # ... and the reviewer approved
 sf code-analyzer run --workspace force-app --severity-threshold 3 --view table
 sf project deploy validate --source-dir force-app --target-org pipeline-dev \
   --test-level RunSpecifiedTests --tests <TestClass>  # check-only, from M4
@@ -66,6 +70,11 @@ looks wrong, stop and tell the human. `not-for-pipeline` tasks are reported,
 not built.
 
 ## Conventions
+
+- **Talk to the human in the language they write in** (Carlos writes in
+  Portuguese). Code, file contents, commit messages and docs stay in English.
+- Never suggest a real deploy (`sf project deploy start`) of a branch that is
+  not merged; real deploys happen from `main`, by the human.
 
 - Code, comments, commit messages and docs in English.
 - Apex: `with sharing`, `WITH USER_MODE` on SOQL, `AccessLevel.USER_MODE` on

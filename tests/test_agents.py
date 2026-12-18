@@ -29,6 +29,7 @@ EXPECTED_TOOLS = {
     "dev-lwc": READ | {"Write", "Edit"},
     "dev-metadata": READ | {"Write", "Edit"},
     "dev-tests": READ | {"Write", "Edit"},
+    "reviewer": READ,
 }
 
 
@@ -54,6 +55,22 @@ def test_agent_frontmatter_and_tools(name: str) -> None:
     assert len(body.strip()) > 400
 
 
+def test_reviewer_is_read_only() -> None:
+    meta, _ = frontmatter(AGENTS / "reviewer.md")
+    tools = {t.strip() for t in meta["tools"].split(",")}
+    assert not tools & {"Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell"}
+
+
+def test_reviewer_example_is_a_valid_round() -> None:
+    from jsonschema import Draft202012Validator
+
+    _, body = frontmatter(AGENTS / "reviewer.md")
+    example = json.loads(re.search(r"```json\n(.*?)```", body, flags=re.S).group(1))
+    schema = json.loads((ROOT / "contracts" / "review.schema.json").read_text(encoding="utf-8"))
+    review = {"schema_version": 1, "task_id": "REQ-account-rating", "rounds": [example]}
+    assert list(Draft202012Validator(schema).iter_errors(review)) == []
+
+
 def test_every_plan_agent_has_a_definition_and_a_lane() -> None:
     schema = json.loads((ROOT / "contracts" / "plan.schema.json").read_text(encoding="utf-8"))
     plan_agents = set(schema["properties"]["files"]["items"]["properties"]["agent"]["enum"])
@@ -70,6 +87,9 @@ def test_every_plan_agent_has_a_definition_and_a_lane() -> None:
         ("dev-tests", ["Assert.areEqual", "SeeAllData", "200 records", "minCoveragePerClass", "@TestSetup"]),
         ("dev-lwc", ["Lightning Data Service", "alternative-text", "__tests__"]),
         ("dev-metadata", ["**Never** profiles", "least privilege", "ModifyAllData", "isActive"]),
+        ("planner", ["RETRIEVE: <Type>:<Name>", "`retrieved` array"]),
+        ("reviewer", ["review_rules.py", "*called* from a loop", "`>` vs `>=`", "isNotNull", "boundary",
+                      "approve` only when", "Only the plan"]),
     ],
 )
 def test_agent_prompts_carry_the_rules(name: str, phrases: list[str]) -> None:
@@ -106,6 +126,7 @@ def test_skill_frontmatter() -> None:
     assert "/develop" in meta["description"]
     for agent in EXPECTED_TOOLS:
         assert f"**{agent}**" in body, f"orchestrator never delegates to {agent}"
+    assert "RETRIEVE:" in body and "sf project retrieve start" in body
 
 
 def test_skill_builds_tests_last() -> None:
@@ -128,6 +149,8 @@ def test_skill_runs_the_scope_checks() -> None:
     assert any(c.startswith("python scripts/check_scope.py <TASK_ID>") and "--plan-only" not in c for c in cmds)
     assert any("code-analyzer run" in c for c in cmds)
     assert "npm run test:unit" in cmds
+    assert any("review_rules.py --task <TASK_ID>" in c for c in cmds)
+    assert any("check_scope.py <TASK_ID> --reviewed" in c for c in cmds)
 
 
 def test_every_skill_command_passes_the_guard(tmp_path: Path) -> None:
@@ -136,7 +159,8 @@ def test_every_skill_command_passes_the_guard(tmp_path: Path) -> None:
     cmds = skill_commands()
     assert len(cmds) >= 10
     for cmd in cmds:
-        concrete = cmd.replace("<TASK_ID>", "GAP-BR-07.2").replace("<path>", "../gaps.json")
+        concrete = (cmd.replace("<TASK_ID>", "GAP-BR-07.2").replace("<path>", "../gaps.json")
+                    .replace("<Type:Name list>", "CustomField:Opportunity.Loss_Reason__c"))
         concrete = re.sub(r"<[^>]+>", "x", concrete)
         event = json.dumps({"tool_name": "Bash", "tool_input": {"command": concrete}})
         result = subprocess.run(
