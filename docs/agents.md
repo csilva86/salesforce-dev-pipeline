@@ -13,8 +13,10 @@
    ├─ dev-tests ────┘
    ├─ check_scope.py · review_rules.py · Code Analyzer · Jest · validate   (fixes go back to the owner)
    ├─ reviewer (read-only) ─────► tasks/<id>.review.json   changes → owners → checks → next round (≤ 2)
-   ├─ check_scope.py --reviewed                            (gate for M4)
-   └─ report ──► the human           (M4: check-only validation and PR)
+   ├─ check_scope.py --reviewed                            (gate)
+   ├─ validate_run.py ──────────► tasks/<id>.validation.json   check-only in pipeline-dev, coverage ≥ 85 %
+   ├─ pr_body.py ───────────────► tasks/<id>.pr.md
+   └─ "Posso abrir o PR?" ─► commit · push pipeline/<id> · gh pr create ──► the human merges and deploys
 ```
 
 ## Who does what

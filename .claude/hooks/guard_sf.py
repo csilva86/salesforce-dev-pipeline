@@ -12,7 +12,10 @@ blocked. It enforces the pipeline guardrails:
       `--target-org`/`-o` equal to `devOrgAlias` in pipeline.config.json.
   G2  No real deploy. Only `sf project deploy validate` (check-only, with
       tests) is allowed; `deploy start/quick/resume` are blocked.
-  G5  A person approves. Agents cannot run `gaps_to_tasks.py confirm`.
+  G5  A person approves. Agents cannot run `gaps_to_tasks.py confirm`; git
+      writes only on pipeline/* branches (no push to main, no force push,
+      no history rewrites); `gh` may open and read pull requests, never
+      merge or change settings.
   G3  No data changes. `sf data` writes, anonymous Apex and
       `sf project delete` are blocked.
   G4  Write only in the lane. File tools may write force-app/, tasks/ and
@@ -310,12 +313,113 @@ def check_shell(command: str) -> None:
         if inv:
             found += 1
             check_sf(*inv)
+        else:
+            check_tools(words)
 
     if mentions > found:
         block(
             "Found `sf` in a place the guard cannot check (subshell, script, variable). "
             "Run each `sf` command directly."
         )
+
+
+# --- git and gh -----------------------------------------------------------------
+
+PIPELINE_BRANCH = re.compile(r"^pipeline/[A-Za-z0-9][A-Za-z0-9._-]{0,70}$")
+GIT_READ = {"status", "diff", "log", "show", "branch", "rev-parse", "ls-files", "fetch", "remote",
+            "add", "restore", "switch", "checkout", "stash", "blame", "grep", "describe", "merge-base"}
+GH_ALLOWED = {("pr", "create"), ("pr", "view"), ("pr", "checks"), ("pr", "status"), ("pr", "list"),
+              ("pr", "diff"), ("auth", "status"), ("run", "list"), ("run", "view"), ("run", "watch")}
+
+
+def current_branch() -> str:
+    import subprocess
+
+    try:
+        out = subprocess.run(["git", "symbolic-ref", "--short", "-q", "HEAD"], cwd=project_dir(),
+                             capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
+def git_subcommand(args: list[str]) -> tuple[str, list[str]]:
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "-c":
+            value = args[i + 1].lower() if i + 1 < len(args) else ""
+            if value.startswith(("core.hookspath", "core.sshcommand", "core.worktree", "alias.")):
+                block("G5: git options that redirect hooks, ssh or the work tree are not allowed.")
+            i += 2
+            continue
+        if a == "-C" or a.startswith(("--git-dir", "--work-tree")):
+            block("G5: run git in the repository itself (no -C, --git-dir or --work-tree).")
+        if a.startswith("-"):
+            i += 1
+            continue
+        return a.lower(), args[i + 1:]
+    return "", []
+
+
+def check_git(args: list[str]) -> None:
+    sub, rest = git_subcommand(args)
+    if not sub or sub in GIT_READ:
+        if sub == "branch" and "main" in rest and any(
+            a in ("-D", "-d", "--delete", "-m", "-M", "--move", "-f", "--force") for a in rest
+        ):
+            block("G5: main is protected.")
+        return
+    if sub == "commit":
+        branch = current_branch()
+        if not PIPELINE_BRANCH.match(branch):
+            block(f"G5: commits only on a pipeline/* branch (current: {branch or 'unknown'}).")
+        return
+    if sub == "push":
+        flags = [a for a in rest if a.startswith("-")]
+        if any(f in ("-f", "-d", "--delete", "--mirror", "--all", "--tags", "--prune") or f.startswith("--force")
+               for f in flags):
+            block("G5: force pushes, deletes and bulk pushes are not allowed.")
+        pos = [a for a in rest if not a.startswith("-")]
+        if len(pos) != 2 or pos[0] != "origin":
+            block("G5: push exactly one branch: `git push -u origin pipeline/<TASK_ID>`.")
+        src, _, dst = pos[1].partition(":")
+        if not PIPELINE_BRANCH.match(src) or (dst and dst != src):
+            block("G5: the pipeline pushes only pipeline/* branches; main is merged by a person.")
+        return
+    block(f"G5: `git {sub}` changes history or settings; a person does it.")
+
+
+def check_gh(args: list[str]) -> None:
+    pos = [a for a in args if not a.startswith("-")]
+    key = tuple(a.lower() for a in pos[:2])
+    if key not in GH_ALLOWED:
+        block(f"G5: `gh {' '.join(key) or ''}` is not allowed; the pipeline only opens and reads pull requests. "
+              "Merging is the human's.")
+    if key == ("pr", "create"):
+        heads = flag_values(args, "--head", "-H")
+        bases = flag_values(args, "--base", "-B")
+        if not heads or not all(PIPELINE_BRANCH.match(h) for h in heads):
+            block("G5: open pull requests from a pipeline/* branch with `--head pipeline/<TASK_ID>`.")
+        if bases != ["main"]:
+            block("G5: pull requests target main: `--base main`.")
+
+
+def check_tools(words: list[str]) -> None:
+    i = 0
+    while i < len(words) and ENV_ASSIGN.match(words[i]):
+        name = words[i].split("=", 1)[0].upper()
+        if name.startswith("GIT_") and name not in ("GIT_TERMINAL_PROMPT",):
+            block(f"G5: setting {name} can redirect git; not allowed.")
+        i += 1
+    rest = words[i:]
+    if not rest:
+        return
+    prog = PureWindowsPath(PurePosixPath(rest[0]).name).name.lower()
+    if prog in ("git", "git.exe"):
+        check_git(rest[1:])
+    elif prog in ("gh", "gh.exe"):
+        check_gh(rest[1:])
 
 
 # --- files --------------------------------------------------------------------

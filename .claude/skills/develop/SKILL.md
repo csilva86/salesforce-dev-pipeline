@@ -1,6 +1,6 @@
 ---
 name: develop
-description: Run the Salesforce dev pipeline for one task - from an Org Assessment gaps.json, a task id, or a written requirement - through planning, the developer subagents and the independent reviewer to local, checked and approved code on a pipeline branch. Use when the user types /develop or asks to build a gap or requirement with the pipeline.
+description: Run the Salesforce dev pipeline for one task - from an Org Assessment gaps.json, a task id, or a written requirement - through planning, the developer subagents, the independent reviewer and a check-only validation in the dev org, ending in a pull request a person merges. Use when the user types /develop or asks to build a gap or requirement with the pipeline.
 ---
 
 # /develop — the pipeline orchestrator
@@ -14,7 +14,9 @@ English.
 
 **You never:** run `gaps_to_tasks.py confirm`, edit a task's `status`, `kind`
 or `acceptance`, write Salesforce source yourself, change a reviewer verdict,
-deploy, touch data, commit, push or work on `main`.
+deploy for real, touch data, merge a pull request, or commit and push anything
+but the run's own `pipeline/<TASK_ID>` branch (and that only after the human
+says yes in step 10).
 
 ## Usage
 
@@ -135,18 +137,50 @@ file in round 1).
   next round. After `reviewRounds` rounds of changes, **stop** and report the
   open findings: a person decides.
 
-## 8. Gate and report
+## 8. Gate
 
 ```bash
 python scripts/check_scope.py <TASK_ID> --reviewed
 ```
 
-Tell the human, briefly:
+## 9. Check-only validation in `pipeline-dev`
 
-- the task, the branch and the files changed (`git status --short`);
-- the verification table (criterion → test) and the reviewer's summary;
-- the check results;
-- what is next: the check-only validation in `pipeline-dev` and the PR (M4).
-  The human commits and pushes.
+```bash
+python scripts/validate_run.py <TASK_ID>
+```
 
-Leave the changes uncommitted on the pipeline branch.
+It deploys nothing: `sf project deploy validate` with the plan's files, the
+plan's test classes and the coverage floor from `pipeline.config.json`, and it
+writes `tasks/<TASK_ID>.validation.json`.
+
+- exit 0, `passed` → go to 10.
+- exit 1, `failed` → send each problem to the owner of the file (test
+  failures and low coverage: `dev-tests`, or `dev-apex` when the code is
+  wrong; component errors: the file's owner), then steps 6, 7 and 8 again — a
+  changed run needs a new review round. Same `reviewRounds` limit; then stop.
+- exit 2 → report the error and stop. If the org is not authenticated, the
+  human runs `! sf org login web --alias pipeline-dev`; you never log in.
+
+## 10. Pull request (only after the human says yes)
+
+```bash
+python scripts/pr_body.py <TASK_ID>
+```
+
+It prints the PR title and writes `tasks/<TASK_ID>.pr.md`. Show the human the
+title, the criteria table and the coverage, and ask:
+**"Posso fazer o commit, enviar a branch e abrir o PR?"** Wait for a clear yes.
+Then:
+
+```bash
+git add force-app tasks/<TASK_ID>.json tasks/<TASK_ID>.plan.json tasks/<TASK_ID>.review.json tasks/<TASK_ID>.validation.json tasks/<TASK_ID>.pr.md
+git commit -m "pipeline: <TASK_ID>"
+GIT_TERMINAL_PROMPT=0 git push -u origin pipeline/<TASK_ID>
+gh pr create --base main --head pipeline/<TASK_ID> --title "<title>" --body-file tasks/<TASK_ID>.pr.md
+```
+
+If `gh` is missing or not signed in, or the push asks for credentials, stop
+and give the human the branch name and `tasks/<TASK_ID>.pr.md`: they push and
+open the PR themselves.
+
+Report the PR link. The human reviews, merges and deploys; CI runs on the PR.
