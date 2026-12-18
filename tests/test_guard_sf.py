@@ -168,9 +168,9 @@ def test_local_commands_work_without_config(tmp_path: Path) -> None:
     "path",
     [
         "force-app/main/default/classes/AccountService.cls",
-        "tasks/gap-001.json",
-        "docs/notes.md",
-        "README.md",
+        "tasks/GAP-BR-07.2.plan.json",
+        "runs/GAP-BR-07.2/notes.md",
+        "force-app/main/default/lwc/accountCard/accountCard.js",
     ],
 )
 def test_allows_writes_inside_repo(project: Path, path: str) -> None:
@@ -189,6 +189,12 @@ def test_allows_writes_inside_repo(project: Path, path: str) -> None:
         ("force-app/../../escape.cls", "outside"),
         (".env", "G4"),
         ("certs/server.key", "G4"),
+        ("scripts/check_scope.py", "only force-app/"),
+        ("contracts/plan.schema.json", "only force-app/"),
+        ("tests/test_guard_sf.py", "only force-app/"),
+        ("README.md", "only force-app/"),
+        ("package.json", "only force-app/"),
+        (".", "only force-app/"),
     ],
 )
 def test_blocks_protected_writes(project: Path, path: str, reason: str) -> None:

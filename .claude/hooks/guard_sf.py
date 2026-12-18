@@ -15,9 +15,10 @@ blocked. It enforces the pipeline guardrails:
   G5  A person approves. Agents cannot run `gaps_to_tasks.py confirm`.
   G3  No data changes. `sf data` writes, anonymous Apex and
       `sf project delete` are blocked.
-  G4  Protected files. Writes to .claude/, .github/, pipeline.config.json
-      or outside the repository are blocked, and so is reading CLI auth
-      files, keys and .env files.
+  G4  Write only in the lane. File tools may write force-app/, tasks/ and
+      runs/ only; everything else (.claude/, .github/, scripts/, contracts/,
+      tests/, config) is changed by the human through a PR. Reading CLI auth
+      files, keys and .env files is blocked too.
 """
 
 from __future__ import annotations
@@ -130,6 +131,7 @@ MCP_WRITE_WORDS = re.compile(
 
 # --- file policy ------------------------------------------------------------
 
+WRITABLE_DIRS = ("force-app", "tasks", "runs")
 PROTECTED_DIRS = (".claude", ".github", ".git", ".sf", ".sfdx")
 PROTECTED_FILES = (CONFIG_FILE,)
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
@@ -342,6 +344,11 @@ def check_write_path(path_str: str, tool: str) -> None:
         block(f"G4: {rel.as_posix()} decides the target org; the human changes it.")
     if SECRET_PATH.search(" " + rel.as_posix()):
         block("G4: key and .env files are off limits.")
+    if not parts or parts[0] not in WRITABLE_DIRS:
+        block(
+            f"G4: agents write only {', '.join(d + '/' for d in WRITABLE_DIRS)} "
+            f"({rel.as_posix() or '.'} is changed by the human through a PR)."
+        )
 
 
 def check_read_path(path_str: str, tool: str) -> None:

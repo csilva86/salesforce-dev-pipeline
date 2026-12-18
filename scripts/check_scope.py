@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Hold a pipeline run to its task and plan (guardrails G4 and G5).
+
+    python scripts/check_scope.py <TASK_ID> [--base origin/main]
+    python scripts/check_scope.py <TASK_ID> --plan-only     # before the developers start
+
+Checks, and exits 1 on any problem:
+
+  1. the task exists, matches the contract, is `ready` and is code or metadata;
+  2. tasks/<TASK_ID>.plan.json matches contracts/plan.schema.json, belongs to
+     the task, gives every file to an agent allowed to write that kind of
+     file, and verifies every acceptance criterion;
+  3. every file changed since --base (committed, staged, unstaged or
+     untracked) is either under tasks/ or a file of the plan (or its
+     -meta.xml companion). Anything else is outside the run's lane;
+  4. every file the plan creates exists, and every file it modifies changed.
+
+The guard hook blocks most writes outside force-app/, tasks/ and runs/;
+this script catches what a hook cannot see (shell redirections, a file the
+plan did not ask for, a profile edited "while at it").
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import gaps_to_tasks as g2t  # noqa: E402
+
+PLAN_SCHEMA = ROOT / "contracts" / "plan.schema.json"
+SRC = "force-app/main/default/"
+NAME = r"[A-Za-z][A-Za-z0-9_]{0,79}"
+
+# Which files each agent may write, relative to force-app/main/default/.
+AGENT_PATHS: dict[str, list[str]] = {
+    "dev-apex": [
+        rf"classes/(?!{NAME}Test\.cls$){NAME}\.cls",
+        rf"triggers/{NAME}\.trigger",
+    ],
+    "dev-tests": [
+        rf"classes/{NAME}Test\.cls",
+        r"lwc/[a-z][A-Za-z0-9]*/__tests__/[A-Za-z0-9_.-]+\.test\.js",
+    ],
+    "dev-lwc": [
+        r"lwc/[a-z][A-Za-z0-9]*/[A-Za-z0-9_.-]+\.(?:js|html|css|svg)",
+    ],
+    "dev-metadata": [
+        rf"objects/{NAME}/{NAME}\.object-meta\.xml",
+        rf"objects/{NAME}/(?:fields|validationRules|recordTypes|listViews|compactLayouts|businessProcesses)/"
+        rf"{NAME}\.(?:field|validationRule|recordType|listView|compactLayout|businessProcess)-meta\.xml",
+        rf"permissionsets/{NAME}\.permissionset-meta\.xml",
+        rf"globalValueSets/{NAME}\.globalValueSet-meta\.xml",
+        rf"standardValueSets/{NAME}\.standardValueSet-meta\.xml",
+        rf"customMetadata/{NAME}\.{NAME}\.md-meta\.xml",
+    ],
+}
+META_SUFFIX = "-meta.xml"
+
+
+def agent_for(path: str) -> list[str]:
+    """Agents allowed to write this force-app path (usually exactly one)."""
+    if not path.startswith(SRC):
+        return []
+    rel = path[len(SRC):]
+    return [a for a, patterns in AGENT_PATHS.items() if any(re.fullmatch(p, rel) for p in patterns)]
+
+
+# --------------------------------------------------------------------- loading
+
+
+def _load_json(path: Path, what: str, problems: list[str]):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        problems.append(f"{what} not found: {path.relative_to(ROOT) if path.is_relative_to(ROOT) else path}")
+    except ValueError as exc:
+        problems.append(f"{what} is not valid JSON: {exc}")
+    return None
+
+
+def check_task(task: dict, task_id: str) -> list[str]:
+    problems = [f"task: {e}" for e in g2t.validation_errors(task)]
+    if task.get("id") != task_id:
+        problems.append(f"task: id {task.get('id')!r} does not match {task_id}")
+    if task.get("status") != "ready":
+        problems.append(
+            f"task: status is {task.get('status')!r}; agents only work on 'ready' tasks (G5). "
+            "A person confirms it with `python scripts/gaps_to_tasks.py confirm`."
+        )
+    if task.get("kind") not in ("code", "metadata"):
+        problems.append(f"task: kind {task.get('kind')!r} is not built by the pipeline")
+    return problems
+
+
+def check_plan(plan: dict, task: dict) -> list[str]:
+    schema = json.loads(PLAN_SCHEMA.read_text(encoding="utf-8"))
+    v = Draft202012Validator(schema)
+    problems = [
+        f"plan: {'/'.join(map(str, e.absolute_path)) or '(plan)'}: {e.message}"
+        for e in sorted(v.iter_errors(plan), key=lambda e: list(map(str, e.absolute_path)))
+    ]
+    if problems:
+        return problems
+
+    if plan["task_id"] != task.get("id"):
+        problems.append(f"plan: task_id {plan['task_id']} does not match the task {task.get('id')}")
+
+    paths = [f["path"] for f in plan["files"]]
+    for dup in sorted({p for p in paths if paths.count(p) > 1}):
+        problems.append(f"plan: {dup} is listed twice")
+    for f in plan["files"]:
+        allowed = agent_for(f["path"])
+        if not allowed:
+            problems.append(f"plan: no agent may write {f['path']} (profiles, flows and other types are out of scope)")
+        elif f["agent"] not in allowed:
+            problems.append(f"plan: {f['path']} belongs to {', '.join(allowed)}, not {f['agent']}")
+
+    n = len(task.get("acceptance") or [])
+    covered = {e["criterion"] for e in plan["verification"]}
+    for c in sorted(covered - set(range(1, n + 1))):
+        problems.append(f"plan: criterion {c} does not exist (the task has {n})")
+    for c in sorted(set(range(1, n + 1)) - covered):
+        problems.append(f"plan: acceptance criterion {c} has no verification: {task['acceptance'][c - 1]!r}")
+    if n and not any(e["criterion"] == n and e["verified_by"] == "org-assessment" for e in plan["verification"]):
+        problems.append(f"plan: the last criterion ({n}, the closed loop) must be verified by org-assessment")
+    for e in plan["verification"]:
+        if e["criterion"] < n and e["verified_by"] == "org-assessment":
+            problems.append(f"plan: criterion {e['criterion']} needs a test, not only the re-assessment")
+
+    test_files = {Path(p).stem for p in paths if p.endswith("Test.cls")}
+    for e in plan["verification"]:
+        if e["verified_by"] == "apex-test":
+            cls = e["reference"].split(".")[0]
+            if cls not in plan["test_classes"]:
+                problems.append(f"plan: {e['reference']} uses {cls}, which is not in test_classes")
+            if cls not in test_files:
+                problems.append(f"plan: {cls} is not a file of the plan")
+    for cls in plan["test_classes"]:
+        if cls not in test_files:
+            problems.append(f"plan: test class {cls} has no file in the plan")
+    if any(f["agent"] == "dev-apex" for f in plan["files"]) and not plan["test_classes"]:
+        problems.append("plan: Apex code without Apex tests")
+    return problems
+
+
+# --------------------------------------------------------------------- git
+
+
+def _git(root: Path, *args: str) -> list[str]:
+    out = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+    if out.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)} failed: {out.stderr.strip()}")
+    return [line for line in out.stdout.splitlines() if line.strip()]
+
+
+def changed_files(root: Path, base: str) -> list[str]:
+    """Files that differ from `base`: committed, staged, unstaged and untracked."""
+    _git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
+    tracked = _git(root, "diff", "--name-only", "--no-renames", base)
+    untracked = _git(root, "ls-files", "--others", "--exclude-standard")
+    return sorted(set(tracked) | set(untracked))
+
+
+def check_changes(changed: list[str], plan: dict, root: Path) -> list[str]:
+    planned = {f["path"]: f for f in plan["files"]}
+    problems = []
+    for path in changed:
+        if path.startswith("tasks/"):
+            continue
+        base = path[: -len(META_SUFFIX)] if path.endswith(META_SUFFIX) else None
+        if path in planned or (base and base in planned):
+            continue
+        if path.startswith(SRC):
+            problems.append(f"changed but not in the plan: {path}")
+        else:
+            problems.append(f"changed outside the pipeline's lane (force-app/ and tasks/ only): {path}")
+    changed_set = set(changed)
+    for path, f in planned.items():
+        if f["action"] == "create" and not (root / path).is_file():
+            problems.append(f"planned but not written: {path}")
+        if f["action"] == "modify" and path not in changed_set:
+            problems.append(f"planned change not made: {path}")
+    return problems
+
+
+# --------------------------------------------------------------------- entry points
+
+
+def check(root: Path, task_id: str, base: str, plan_only: bool = False) -> list[str]:
+    problems: list[str] = []
+    task = _load_json(root / "tasks" / f"{task_id}.json", "task", problems)
+    plan = _load_json(root / "tasks" / f"{task_id}.plan.json", "plan", problems)
+    if task is None:
+        return problems
+    problems += check_task(task, task_id)
+    if plan is None:
+        return problems
+    plan_problems = check_plan(plan, task)
+    problems += plan_problems
+    if plan_problems or plan_only:
+        return problems
+    try:
+        changed = changed_files(root, base)
+    except RuntimeError as exc:
+        return problems + [str(exc)]
+    return problems + check_changes(changed, plan, root)
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("task_id")
+    p.add_argument("--base", default="origin/main", help="git ref the run started from (default: origin/main)")
+    p.add_argument("--plan-only", action="store_true", help="check the task and the plan, not the changes")
+    args = p.parse_args(argv)
+    problems = check(ROOT, args.task_id, args.base, args.plan_only)
+    if problems:
+        print(f"{args.task_id}: {len(problems)} problem(s)")
+        for prob in problems:
+            print(f"  - {prob}")
+        return 1
+    if args.plan_only:
+        print(f"{args.task_id}: plan valid (task ready, files assigned to the right agents, every criterion verified).")
+    else:
+        print(f"{args.task_id}: in scope (task ready, plan valid, every change planned).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

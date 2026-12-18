@@ -7,8 +7,9 @@ requirement), plans the change, writes Apex / LWC / metadata with tests, has a
 read-only reviewer check it, validates it **check-only** against a Developer
 org and opens a pull request. A human reviews, merges and deploys.
 
-> Status: **M1 — Task contract and triage.** Gaps and written requirements
-> become schema-valid tasks. The agents arrive in M2–M3.
+> Status: **M2 — Planner and developers.** `/develop` takes a ready task
+> through a planner and four developer subagents to local, checked code. The
+> reviewer arrives in M3, the check-only validation and the PR in M4.
 
 ## Guardrails first
 
@@ -20,9 +21,9 @@ that blocks anything outside the pipeline's lane and fails closed:
 | G1 | Only the dev org alias (`pipeline-dev`), always named explicitly | hook |
 | G2 | No real deploy — only `sf project deploy validate` with tests | hook + deny list |
 | G3 | No data changes, no anonymous Apex, no metadata deletes | hook + deny list |
-| G4 | No writes to `.claude/`, `.github/`, config or outside the repo; no reading auth files | hook + deny list |
+| G4 | Agents write only `force-app/`, `tasks/`, `runs/` — and only their files of the plan | hook + `check_scope.py` |
 | G5 | Only `ready` tasks are worked on; a person confirms the rest and approves the PR | hook + schema |
-| G6 | Tests prove it: ≥ 85 % per new class, CI green | CI (from M2) |
+| G6 | Tests prove it: a test per criterion, ≥ 85 % per new class, CI green | plan + `check_scope.py`, validation (M4), CI |
 | G7 | Client data stays local (git-ignored) | `.gitignore` + gitleaks |
 
 Examples of what the hook answers:
@@ -55,6 +56,18 @@ would write 12 task(s): 4 ready, 5 need confirmation, 3 not for the pipeline.
 Not every gap is code: licenses and limits go back to an administrator, and
 anything ambiguous waits for a person. See [docs/tasks.md](docs/tasks.md).
 
+## A run
+
+```text
+/develop GAP-BR-07.2
+```
+
+The planner writes `tasks/GAP-BR-07.2.plan.json` (files, owner agent, the
+test for each acceptance criterion); `dev-metadata`, `dev-apex`, `dev-lwc` and
+`dev-tests` write only their files; `check_scope.py`, Code Analyzer and Jest
+check the result on a `pipeline/GAP-BR-07.2` branch. See
+[docs/agents.md](docs/agents.md).
+
 ## Quick start
 
 See [docs/setup.md](docs/setup.md). In short:
@@ -70,7 +83,7 @@ npm run test:unit
 
 | Job | What it checks |
 |---|---|
-| Guardrails | pytest: hook behaviour, task contract and triage, repository invariants |
+| Guardrails | pytest: hook, task and plan contracts, triage, scope check, agent wiring, repository invariants |
 | Code Analyzer | `sf code-analyzer run` on `force-app`, fails on Moderate or worse |
 | Jest | LWC unit tests with coverage |
 | Secrets | gitleaks over the full history |
@@ -82,8 +95,8 @@ CI never authenticates to an org.
 | Milestone | Scope |
 |---|---|
 | M0 | Foundation: repo, guard hook + tests, CI |
-| **M1** | Task contract and triage (`gaps.json` → `tasks/*.json`) |
-| M2 | Planner and developer subagents (local code only) |
+| M1 | Task contract and triage (`gaps.json` → `tasks/*.json`) |
+| **M2** | Planner and developer subagents (local code only) |
 | M3 | Read-only reviewer — Gate 2: rejects planted bad code |
 | M4 | Check-only validation in the dev org and PR via `gh` |
 | M5 | Closed loop with a real gap, re-checked by Org Assessment |
