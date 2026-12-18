@@ -367,3 +367,16 @@ def test_repository_tasks_are_valid() -> None:
     """Whatever is committed under tasks/ must pass the contract."""
     result = run("validate")
     assert result.returncode == 0, result.stdout
+
+
+def test_output_survives_a_windows_pipe(tmp_path: Path) -> None:
+    """A title with characters outside cp1252 must not crash the script when stdout is a pipe."""
+    req = json.loads(REQUIREMENT.read_text(encoding="utf-8"))
+    req["title"] = "Ação → Hot ✅ for accounts ≥ 1,000,000"
+    f = tmp_path / "r.json"
+    f.write_text(json.dumps(req, ensure_ascii=False), encoding="utf-8")
+    env = {**__import__("os").environ, "PYTHONIOENCODING": "cp1252"}
+    result = subprocess.run([sys.executable, str(ROOT / "scripts" / "gaps_to_tasks.py"), "--out", str(tmp_path / "t"),
+                             "from-requirement", str(f)], capture_output=True, env=env, timeout=60)
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert "Ação → Hot ✅" in result.stdout.decode("utf-8")

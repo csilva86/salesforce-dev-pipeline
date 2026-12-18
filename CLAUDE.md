@@ -75,6 +75,9 @@ not built.
 
 - **Talk to the human in the language they write in** (Carlos writes in
   Portuguese). Code, file contents, commit messages and docs stay in English.
+- Windows: hooks and scripts read stdin as UTF-8 bytes and print UTF-8 (the
+  repository lives under "Área de Trabalho"; the ANSI code page corrupts it).
+  Keep the accented-path tests in `tests/test_guard_sf.py`.
 - Never suggest a real deploy (`sf project deploy start`) of a branch that is
   not merged; real deploys happen from `main`, by the human.
 

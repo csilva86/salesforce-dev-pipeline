@@ -100,7 +100,36 @@ SF_PROGRAMS = {"sf", "sf.cmd", "sf.exe", "sfdx", "sfdx.cmd", "sfdx.exe"}
 # `bash -c "..."`, `$(...)`, scripts piped to a shell, and so on.
 SF_MENTION = re.compile(r"(?<![\w./\\-])sf(?:dx)?(?:\.cmd|\.exe)?(?=\s|$|[;&|)'\"`])")
 
-SEGMENT_SPLIT = re.compile(r"&&|\|\||;|\||\r?\n")
+def split_segments(command: str) -> list[str]:
+    """Split on &&, ||, ;, | and newlines that are outside quotes. Unbalanced quotes
+    leave the rest as one segment, which shlex then refuses (fail closed)."""
+    segments, buf, quote, i = [], [], None, 0
+    while i < len(command):
+        c = command[i]
+        if quote:
+            if c == "\\" and quote == '"' and i + 1 < len(command):
+                buf.append(command[i : i + 2])
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+            buf.append(c)
+        elif c in "'\"":
+            quote = c
+            buf.append(c)
+        elif command.startswith(("&&", "||"), i):
+            segments.append("".join(buf))
+            buf = []
+            i += 2
+            continue
+        elif c in ";|\n":
+            segments.append("".join(buf))
+            buf = []
+        else:
+            buf.append(c)
+        i += 1
+    segments.append("".join(buf))
+    return segments
 ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 # --- other shell policy -----------------------------------------------------
@@ -304,7 +333,7 @@ def check_shell(command: str) -> None:
 
     mentions = len(SF_MENTION.findall(command))
     found = 0
-    for segment in SEGMENT_SPLIT.split(command):
+    for segment in split_segments(command):
         segment = segment.strip()
         if not segment:
             continue
@@ -483,9 +512,21 @@ def evaluate(event: dict) -> None:
             block(f"G3: MCP tool {tool} can change an org; not allowed.")
 
 
+def read_event() -> dict:
+    """Claude Code sends UTF-8 JSON. Read bytes: on Windows the default stdin encoding is the
+    ANSI code page, which corrupts paths such as 'Área de Trabalho'."""
+    raw = sys.stdin.buffer.read()
+    return json.loads(raw.decode("utf-8-sig") or "{}")
+
+
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
     try:
-        event = json.loads(sys.stdin.read() or "{}")
+        event = read_event()
         if not isinstance(event, dict):
             block("Malformed hook input.")
         evaluate(event)

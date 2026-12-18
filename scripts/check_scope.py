@@ -267,7 +267,17 @@ def check(root: Path, task_id: str, base: str, plan_only: bool = False, reviewed
     return problems
 
 
+
+def utf8_output() -> None:
+    """Windows pipes default to the ANSI code page; print UTF-8 so names like 'Área' or '→' never crash."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
 def main(argv: list[str] | None = None) -> int:
+    utf8_output()
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("task_id")
     p.add_argument("--base", default="origin/main", help="git ref the run started from (default: origin/main)")

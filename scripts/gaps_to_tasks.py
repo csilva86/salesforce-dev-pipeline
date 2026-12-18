@@ -551,7 +551,17 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+
+def utf8_output() -> None:
+    """Windows pipes default to the ANSI code page; print UTF-8 so names like 'Área' or '→' never crash."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
 def main(argv: list[str] | None = None) -> int:
+    utf8_output()
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
