@@ -1,0 +1,32 @@
+# Salesforce CLI state and auth (never commit)
+.sf/
+.sfdx/
+.localdevserver/
+
+# Secrets
+.env
+.env.*
+*.key
+*.pem
+
+# Node
+node_modules/
+coverage/
+
+# Python
+__pycache__/
+.pytest_cache/
+.venv/
+
+# Pipeline runs: client snapshots and reports stay local
+snapshots/
+reports/
+runs/
+code-analyzer-results.*
+sfca-*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

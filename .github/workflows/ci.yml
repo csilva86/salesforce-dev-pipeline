@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SF_CLI_VERSION: "2.162.7"
+  CODE_ANALYZER_VERSION: "5.17.0"
+  SF_AUTOUPDATE_DISABLE: "true"
+  SF_DISABLE_TELEMETRY: "true"
+
+jobs:
+  guardrails:
+    name: Guardrails (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  code-analyzer:
+    name: Code Analyzer (Apex/LWC)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install Salesforce CLI and Code Analyzer
+        run: |
+          npm install --global "@salesforce/cli@${SF_CLI_VERSION}"
+          sf plugins install "@salesforce/plugin-code-analyzer@${CODE_ANALYZER_VERSION}"
+      - name: Run Code Analyzer (fails on Moderate or worse)
+        run: |
+          sf code-analyzer run --workspace force-app --severity-threshold 3 \
+            --view table --output-file code-analyzer-results.html
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: code-analyzer-results
+          path: code-analyzer-results.html
+          if-no-files-found: ignore
+
+  jest:
+    name: LWC unit tests (Jest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit:coverage
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

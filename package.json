@@ -1,0 +1,17 @@
+{
+  "name": "salesforce-dev-pipeline",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Orchestrated Salesforce development pipeline built on Claude Code subagents",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test:unit": "sfdx-lwc-jest -- --passWithNoTests",
+    "test:unit:coverage": "sfdx-lwc-jest --coverage -- --passWithNoTests"
+  },
+  "devDependencies": {
+    "@salesforce/sfdx-lwc-jest": "8.0.2"
+  }
+}

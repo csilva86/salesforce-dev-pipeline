@@ -1,0 +1,5 @@
+{
+  "devOrgAlias": "pipeline-dev",
+  "minCoveragePerClass": 85,
+  "reviewRounds": 2
+}

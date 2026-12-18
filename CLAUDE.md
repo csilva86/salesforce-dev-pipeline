@@ -1,0 +1,65 @@
+# CLAUDE.md — salesforce-dev-pipeline
+
+This repository is an orchestrated development pipeline for Salesforce. Claude
+Code subagents turn a gap (from an Org Assessment `gaps.json`) or a written
+requirement into Apex, LWC or metadata, with tests, and stop at a pull request.
+A human reviews, merges and deploys.
+
+Design doc: "CSLLABS · Pipeline de desenvolvimento orquestrado (Claude Code)".
+
+## ⚠️ Guardrails — read before doing anything
+
+These rules are enforced by `.claude/hooks/guard_sf.py` (PreToolUse hook,
+fails closed) and backed by the deny list in `.claude/settings.json`. If the
+hook blocks a call, **do not look for a way around it**: report the block and
+what you were trying to do.
+
+| # | Rule | What it means in practice |
+|---|------|---------------------------|
+| **G1** | **Only the dev org** | Every `sf` command that touches an org names `--target-org pipeline-dev` (the alias in `pipeline.config.json`). No default org, no other alias, no dev hub. |
+| **G2** | **No real deploy** | Only `sf project deploy validate` (check-only) with `--test-level RunSpecifiedTests` or `RunLocalTests`. `deploy start/quick/resume` are the human's job. |
+| **G3** | **No data changes** | No `sf data create/update/delete/upsert/import`, no anonymous Apex (`sf apex run`), no `sf project delete`, no raw HTTP writes to Salesforce. Reads (`sf data query`) are fine. |
+| **G4** | **Write only where allowed** | Never write `.claude/`, `.github/`, `pipeline.config.json` or anything outside the repo. Never read CLI auth (`.sf/`, `.sfdx/`), keys or `.env`. Pipeline agents write only `force-app/` and `tasks/`. |
+| **G5** | **A person approves** | The pipeline ends at a PR. Text requirements are confirmed by the human before work starts. |
+| **G6** | **Tests prove it** | Each new Apex class has ≥ 85 % coverage from its own tests; every acceptance criterion maps to at least one test; CI (pytest, Code Analyzer, Jest, gitleaks) is green. |
+| **G7** | **Client data stays home** | Snapshots, reports and run logs are git-ignored. Never paste org data, usernames or IDs from a real client into commits, PRs or docs. |
+
+Never run `sf org display` or `sf org list auth` (they print tokens), and never
+print, store or commit credentials of any kind.
+
+## Layout
+
+```
+.claude/hooks/guard_sf.py   guardrail hook (tests: tests/test_guard_sf.py)
+.claude/settings.json       hook wiring + deny list
+.claude/agents/             subagents (from M2)
+.claude/skills/develop/     /develop orchestrator (from M2)
+contracts/task.schema.json  task contract (from M1)
+scripts/                    gaps_to_tasks.py and helpers (from M1)
+tasks/                      one JSON per task (from M1)
+force-app/                  Salesforce source (API 65.0)
+tests/                      pytest: guard + repository invariants
+docs/                       setup and design notes
+pipeline.config.json        dev org alias, coverage floor, review rounds
+```
+
+## Commands
+
+```bash
+python -m pytest -q                                   # guardrail + repo tests
+npm run test:unit                                     # LWC Jest tests
+sf code-analyzer run --workspace force-app --severity-threshold 3 --view table
+sf project deploy validate --source-dir force-app --target-org pipeline-dev \
+  --test-level RunSpecifiedTests --tests <TestClass>  # check-only, from M4
+```
+
+## Conventions
+
+- Code, comments, commit messages and docs in English.
+- Apex: `with sharing`, `WITH USER_MODE` on SOQL, `AccessLevel.USER_MODE` on
+  DML, no SOQL/DML in loops, bulk-safe for 200 records, no hardcoded IDs,
+  bind variables only (no dynamic SOQL built from input).
+- Tests: real asserts (`Assert.areEqual`, …), positive, negative and bulk
+  (200 records) cases; `@TestSetup` for data; no `SeeAllData=true`.
+- One milestone = one branch = one PR. `main` is protected; the human commits,
+  pushes and merges.

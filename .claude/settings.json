@@ -1,0 +1,46 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(sf project deploy start:*)",
+      "Bash(sf project deploy quick:*)",
+      "Bash(sf project deploy resume:*)",
+      "Bash(sf project delete:*)",
+      "Bash(sf data create:*)",
+      "Bash(sf data update:*)",
+      "Bash(sf data delete:*)",
+      "Bash(sf data upsert:*)",
+      "Bash(sf data import:*)",
+      "Bash(sf org display:*)",
+      "Bash(sf org login:*)",
+      "Bash(sf config set:*)",
+      "Bash(sf alias set:*)",
+      "Bash(sfdx:*)",
+      "Edit(.claude/**)",
+      "Write(.claude/**)",
+      "Edit(.github/**)",
+      "Write(.github/**)",
+      "Edit(pipeline.config.json)",
+      "Write(pipeline.config.json)",
+      "Read(.env)",
+      "Read(**/.sf/**)",
+      "Read(**/.sfdx/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit|Read|Grep|Glob|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard_sf.py"
+            ],
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}
