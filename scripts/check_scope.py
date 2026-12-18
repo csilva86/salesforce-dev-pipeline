@@ -106,6 +106,13 @@ def check_task(task: dict, task_id: str) -> list[str]:
     return problems
 
 
+CLOSED_LOOP_PREFIX = "Org Assessment check "
+
+
+def is_closed_loop(criterion: str) -> bool:
+    return criterion.startswith(CLOSED_LOOP_PREFIX) and "reports met" in criterion
+
+
 def check_plan(plan: dict, task: dict) -> list[str]:
     schema = json.loads(PLAN_SCHEMA.read_text(encoding="utf-8"))
     v = Draft202012Validator(schema)
@@ -135,10 +142,14 @@ def check_plan(plan: dict, task: dict) -> list[str]:
         problems.append(f"plan: criterion {c} does not exist (the task has {n})")
     for c in sorted(set(range(1, n + 1)) - covered):
         problems.append(f"plan: acceptance criterion {c} has no verification: {task['acceptance'][c - 1]!r}")
-    if n and not any(e["criterion"] == n and e["verified_by"] == "org-assessment" for e in plan["verification"]):
-        problems.append(f"plan: the last criterion ({n}, the closed loop) must be verified by org-assessment")
+    # The closed loop is a criterion that *is* the re-assessment ("Org Assessment check X reports met ...").
+    # Gap tasks end with one; written requirements usually have none, and then every criterion needs a test.
+    closed = {i for i, a in enumerate(task.get("acceptance") or [], start=1) if is_closed_loop(a)}
+    for c in sorted(closed):
+        if not any(e["criterion"] == c and e["verified_by"] == "org-assessment" for e in plan["verification"]):
+            problems.append(f"plan: criterion {c} is the closed loop and must be verified by org-assessment")
     for e in plan["verification"]:
-        if e["criterion"] < n and e["verified_by"] == "org-assessment":
+        if e["verified_by"] == "org-assessment" and e["criterion"] not in closed:
             problems.append(f"plan: criterion {e['criterion']} needs a test, not only the re-assessment")
 
     test_files = {Path(p).stem for p in paths if p.endswith("Test.cls")}
