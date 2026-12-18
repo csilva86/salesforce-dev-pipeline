@@ -63,6 +63,8 @@ ALLOWED_COMMANDS = [
     "cat sfdx-project.json",
     "ls force-app/main/default/classes",
     "curl -s https://example.com/status",
+    "python scripts/gaps_to_tasks.py from-gaps ../OrgAssessment/reports/x/gaps.json --dry-run",
+    "python scripts/gaps_to_tasks.py validate",
 ]
 
 BLOCKED_COMMANDS = [
@@ -123,6 +125,10 @@ BLOCKED_COMMANDS = [
     (f"sf project deploy validate -d force-app -o {ALIAS} -l RunLocalTests && sf project deploy start -o {ALIAS}", "G2"),
     (f"sf apex run test -o {ALIAS} ; sf apex run -o {ALIAS}", "G3"),
     ('sf data query -q "SELECT Id FROM A', "unbalanced"),
+    # G5 - only a person confirms a task
+    ("python scripts/gaps_to_tasks.py confirm GAP-BR-06.1", "G5"),
+    ("python scripts/gaps_to_tasks.py --out tasks confirm REQ-x", "G5"),
+    ("py -3 scripts\\gaps_to_tasks.py confirm GAP-1", "G5"),
 ]
 
 

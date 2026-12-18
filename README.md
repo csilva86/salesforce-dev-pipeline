@@ -7,8 +7,8 @@ requirement), plans the change, writes Apex / LWC / metadata with tests, has a
 read-only reviewer check it, validates it **check-only** against a Developer
 org and opens a pull request. A human reviews, merges and deploys.
 
-> Status: **M0 — Foundation.** Repository, guardrail hook with tests and CI.
-> The agents arrive in M1–M3.
+> Status: **M1 — Task contract and triage.** Gaps and written requirements
+> become schema-valid tasks. The agents arrive in M2–M3.
 
 ## Guardrails first
 
@@ -21,7 +21,7 @@ that blocks anything outside the pipeline's lane and fails closed:
 | G2 | No real deploy — only `sf project deploy validate` with tests | hook + deny list |
 | G3 | No data changes, no anonymous Apex, no metadata deletes | hook + deny list |
 | G4 | No writes to `.claude/`, `.github/`, config or outside the repo; no reading auth files | hook + deny list |
-| G5 | The pipeline stops at a PR; a person approves | process |
+| G5 | Only `ready` tasks are worked on; a person confirms the rest and approves the PR | hook + schema |
 | G6 | Tests prove it: ≥ 85 % per new class, CI green | CI (from M2) |
 | G7 | Client data stays local (git-ignored) | `.gitignore` + gitleaks |
 
@@ -41,6 +41,20 @@ $ bash -c "sf apex run --file fix.apex"
 `tests/test_guard_sf.py` runs the real hook against 100+ allowed and blocked
 cases (Gate 1).
 
+## From gap to task
+
+```text
+$ python scripts/gaps_to_tasks.py from-gaps tests/fixtures/gaps.sample.json --dry-run
+TASK         KIND          STATUS              SEVERITY  TITLE
+GAP-BR-05.1  admin-action  not-for-pipeline    high      At least 15 unused Salesforce (full) user licenses are avail
+GAP-BR-07.2  metadata      ready               high      Opportunity.Loss_Reason__c has the values Price, Competitor,
+...
+would write 12 task(s): 4 ready, 5 need confirmation, 3 not for the pipeline.
+```
+
+Not every gap is code: licenses and limits go back to an administrator, and
+anything ambiguous waits for a person. See [docs/tasks.md](docs/tasks.md).
+
 ## Quick start
 
 See [docs/setup.md](docs/setup.md). In short:
@@ -56,7 +70,7 @@ npm run test:unit
 
 | Job | What it checks |
 |---|---|
-| Guardrails | pytest: hook behaviour and repository invariants |
+| Guardrails | pytest: hook behaviour, task contract and triage, repository invariants |
 | Code Analyzer | `sf code-analyzer run` on `force-app`, fails on Moderate or worse |
 | Jest | LWC unit tests with coverage |
 | Secrets | gitleaks over the full history |
@@ -67,8 +81,8 @@ CI never authenticates to an org.
 
 | Milestone | Scope |
 |---|---|
-| **M0** | Foundation: repo, guard hook + tests, CI |
-| M1 | Task contract and triage (`gaps.json` → `tasks/*.json`) |
+| M0 | Foundation: repo, guard hook + tests, CI |
+| **M1** | Task contract and triage (`gaps.json` → `tasks/*.json`) |
 | M2 | Planner and developer subagents (local code only) |
 | M3 | Read-only reviewer — Gate 2: rejects planted bad code |
 | M4 | Check-only validation in the dev org and PR via `gh` |

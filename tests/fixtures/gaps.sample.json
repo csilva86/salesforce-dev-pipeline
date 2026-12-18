@@ -1,0 +1,369 @@
+{
+  "project": "demo-pipeline",
+  "snapshot": "snapshots/DemoOrg/2026-12-18_1000",
+  "requirements": "requirements/demo-pipeline.yaml",
+  "generated_at": "2026-12-18T10:05:00-03:00",
+  "not_assessed": [
+    "BR-09.1"
+  ],
+  "gaps": [
+    {
+      "check_id": "BR-05.1",
+      "business_rule_id": "BR-05",
+      "business_rule": "Fifteen new sales reps join next quarter and each needs a full Salesforce license.",
+      "area": "licenses-users",
+      "severity": "high",
+      "status": "not_met",
+      "what": "At least 15 unused Salesforce (full) user licenses are available.",
+      "rule": {
+        "type": "licenses_available",
+        "licenses": [
+          "Salesforce"
+        ],
+        "min_available": 15
+      },
+      "summary": "0 licenses available, 15 needed.",
+      "recommendation": "Free up or buy licenses of type Salesforce until at least 15 are available.",
+      "evidence": [
+        {
+          "file": "licenses-users/user-licenses.json",
+          "where": {
+            "Name": "Salesforce"
+          },
+          "values": {
+            "TotalLicenses": 4,
+            "UsedLicenses": 4,
+            "available": 0
+          }
+        }
+      ]
+    },
+    {
+      "check_id": "BR-07.2",
+      "business_rule_id": "BR-07",
+      "business_rule": "Every lost opportunity records why it was lost.",
+      "area": "objects-config",
+      "severity": "high",
+      "status": "not_met",
+      "what": "Opportunity.Loss_Reason__c has the values Price, Competitor, No Budget and Timing.",
+      "rule": {
+        "type": "picklist_values",
+        "object": "Opportunity",
+        "field": "Loss_Reason__c",
+        "values": [
+          "Price",
+          "Competitor",
+          "No Budget",
+          "Timing"
+        ],
+        "match": "exact",
+        "compare": "value",
+        "ordered": true
+      },
+      "summary": "2 of 4 values active; extra active value: Other.",
+      "recommendation": "Align the active values of Opportunity.Loss_Reason__c.",
+      "evidence": [
+        {
+          "file": "objects-config/describe-Opportunity.json",
+          "values": {
+            "active": [
+              "Price",
+              "Other",
+              "Competitor"
+            ],
+            "missing": [
+              "No Budget",
+              "Timing"
+            ],
+            "extra": [
+              "Other"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "check_id": "BR-02.1",
+      "business_rule_id": "BR-02",
+      "business_rule": "The library tracks every book and its loans.",
+      "area": "objects-config",
+      "severity": "medium",
+      "status": "partial",
+      "what": "Library_Book__c and Book_Loan__c exist.",
+      "rule": {
+        "type": "objects_exist",
+        "objects": [
+          "Library_Book__c",
+          "Book_Loan__c"
+        ]
+      },
+      "summary": "1 of 2 objects exist. Missing: Book_Loan__c.",
+      "evidence": [
+        {
+          "file": "objects-config/sobjects.json",
+          "values": {
+            "found": [
+              "Library_Book__c"
+            ],
+            "missing": [
+              "Book_Loan__c"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "check_id": "BR-03.1",
+      "business_rule_id": "BR-03",
+      "business_rule": "Support works cases in the field.",
+      "area": "objects-config",
+      "severity": "medium",
+      "status": "not_met",
+      "what": "WorkOrder and ServiceAppointment exist.",
+      "rule": {
+        "type": "objects_exist",
+        "objects": [
+          "WorkOrder",
+          "ServiceAppointment"
+        ]
+      },
+      "summary": "0 of 2 objects exist.",
+      "evidence": [
+        {
+          "file": "objects-config/sobjects.json",
+          "values": {
+            "found": [],
+            "missing": [
+              "WorkOrder",
+              "ServiceAppointment"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "check_id": "BR-03.2",
+      "business_rule_id": "BR-03",
+      "business_rule": "Support links field visits to custom inspections.",
+      "area": "objects-config",
+      "severity": "low",
+      "status": "not_met",
+      "what": "WorkOrder and Inspection__c exist.",
+      "rule": {
+        "type": "objects_exist",
+        "objects": [
+          "WorkOrder",
+          "Inspection__c"
+        ]
+      },
+      "summary": "0 of 2 objects exist.",
+      "evidence": [
+        {
+          "file": "objects-config/sobjects.json",
+          "values": {
+            "found": [],
+            "missing": [
+              "WorkOrder",
+              "Inspection__c"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "check_id": "BR-04.1",
+      "business_rule_id": "BR-04",
+      "business_rule": "Sales reps read and edit their accounts through a permission set.",
+      "area": "permissions",
+      "severity": "high",
+      "status": "not_met",
+      "what": "Sales_Rep grants Read and Edit on Account.",
+      "rule": {
+        "type": "object_access",
+        "permission_sets": [
+          "Sales_Rep"
+        ],
+        "object": "Account",
+        "access": [
+          "Read",
+          "Edit"
+        ]
+      },
+      "summary": "0 of 1 permission sets grant the access.",
+      "evidence": [
+        {
+          "file": "permissions/object-permissions.json",
+          "where": {
+            "Parent.Name": "Sales_Rep",
+            "SobjectType": "Account"
+          },
+          "values": {
+            "PermissionsRead": true,
+            "PermissionsEdit": false
+          }
+        }
+      ]
+    },
+    {
+      "check_id": "BR-04.2",
+      "business_rule_id": "BR-04",
+      "business_rule": "Sales reps cannot change org-wide data.",
+      "area": "permissions",
+      "severity": "high",
+      "status": "not_met",
+      "what": "Sales_Rep does not grant ModifyAllData or ViewAllData.",
+      "rule": {
+        "type": "system_permissions_absent",
+        "permission_sets": [
+          "Sales_Rep"
+        ],
+        "permissions": [
+          "ModifyAllData",
+          "ViewAllData"
+        ]
+      },
+      "summary": "1 of 1 permission sets grant a forbidden permission.",
+      "evidence": [
+        {
+          "file": "permissions/permission-sets.json",
+          "where": {
+            "Name": "Sales_Rep"
+          },
+          "values": {
+            "PermissionsModifyAllData": true
+          }
+        }
+      ]
+    },
+    {
+      "check_id": "BR-06.1",
+      "business_rule_id": "BR-06",
+      "business_rule": "Case automation runs on supported tools only.",
+      "area": "automations",
+      "severity": "medium",
+      "status": "not_met",
+      "what": "No workflow rules or Process Builder processes on Case.",
+      "rule": {
+        "type": "no_legacy_automation",
+        "object": "Case",
+        "object_label": "Case"
+      },
+      "summary": "2 legacy automations on Case.",
+      "evidence": [
+        {
+          "file": "automations/workflow-rules.json",
+          "values": {
+            "count": 2,
+            "names": [
+              "Case_Escalate",
+              "Case_Notify"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "check_id": "BR-08.1",
+      "business_rule_id": "BR-08",
+      "business_rule": "Integrations stay well within the daily API limit.",
+      "area": "limits",
+      "severity": "low",
+      "status": "not_met",
+      "what": "DailyApiRequests usage is below 70%.",
+      "rule": {
+        "type": "limit_usage_below",
+        "limit": "DailyApiRequests",
+        "max_percent": 70
+      },
+      "summary": "DailyApiRequests at 82%.",
+      "evidence": [
+        {
+          "file": "limits/limits.json",
+          "where": {
+            "name": "DailyApiRequests"
+          },
+          "values": {
+            "max": 15000,
+            "remaining": 2700
+          }
+        }
+      ]
+    },
+    {
+      "check_id": "BR-10.1",
+      "business_rule_id": "BR-10",
+      "business_rule": "Field history is kept for audited fields.",
+      "area": "objects-config",
+      "severity": "low",
+      "status": "partial",
+      "what": "Field history tracking is on for Account.Rating.",
+      "rule": {
+        "type": "field_history_tracked",
+        "object": "Account",
+        "fields": [
+          "Rating"
+        ]
+      },
+      "summary": "Not tracked.",
+      "evidence": []
+    },
+    {
+      "check_id": "BR-02.2",
+      "business_rule_id": "BR-02",
+      "business_rule": "Librarians manage book loans.",
+      "area": "permissions",
+      "severity": "medium",
+      "status": "not_met",
+      "what": "Librarian grants Read, Create and Edit on Book_Loan__c.",
+      "rule": {
+        "type": "object_access",
+        "permission_sets": [
+          "Librarian"
+        ],
+        "object": "Book_Loan__c",
+        "access": [
+          "Read",
+          "Create",
+          "Edit"
+        ]
+      },
+      "summary": "0 of 1 permission sets grant the access.",
+      "evidence": []
+    },
+    {
+      "check_id": "BR-04.3",
+      "business_rule_id": "BR-04",
+      "business_rule": "Every user can read contacts.",
+      "area": "permissions",
+      "severity": "low",
+      "status": "not_met",
+      "what": "The Standard User profile can read Contact.",
+      "rule": {
+        "type": "object_access",
+        "permission_sets": [
+          "Standard User"
+        ],
+        "object": "Contact",
+        "access": [
+          "read"
+        ]
+      },
+      "summary": "0 of 1 permission sets grant the access.",
+      "evidence": [
+        {
+          "file": "permissions/object-permissions.json",
+          "where": {
+            "ParentId": "0PSaj00000bnqD9GAI",
+            "SobjectType": "Contact",
+            "permission_set": "Standard User"
+          },
+          "values": {
+            "read": false,
+            "OwnerId": "005aj000001AbCdEAF",
+            "Name": "Standard User"
+          }
+        }
+      ]
+    }
+  ]
+}

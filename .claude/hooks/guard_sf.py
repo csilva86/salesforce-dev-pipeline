@@ -12,6 +12,7 @@ blocked. It enforces the pipeline guardrails:
       `--target-org`/`-o` equal to `devOrgAlias` in pipeline.config.json.
   G2  No real deploy. Only `sf project deploy validate` (check-only, with
       tests) is allowed; `deploy start/quick/resume` are blocked.
+  G5  A person approves. Agents cannot run `gaps_to_tasks.py confirm`.
   G3  No data changes. `sf data` writes, anonymous Apex and
       `sf project delete` are blocked.
   G4  Protected files. Writes to .claude/, .github/, pipeline.config.json
@@ -107,6 +108,9 @@ HTTP_WRITE = re.compile(
     r"|(?<![\w-])(-d|--data\S*|-F|--form|-Body|-InFile)(?![\w-]))",
     re.I,
 )
+
+# G5: only a person confirms a task (marks it ready for the agents).
+HUMAN_ONLY = re.compile(r"gaps_to_tasks(?:\.py)?\b[^\n;&|]*\bconfirm\b")
 
 SECRET_PATH = re.compile(
     r"(?:^|[\s/\\\"'=])(?:\.sfdx?|\.sf)(?:[/\\]|$|\s)"  # CLI auth folders
@@ -286,6 +290,9 @@ def check_shell(command: str) -> None:
 
     if SECRET_PATH.search(command):
         block("G4: CLI auth files, keys and .env files are off limits.")
+
+    if HUMAN_ONLY.search(command):
+        block("G5: only a person confirms a task. Ask the human to run `python scripts/gaps_to_tasks.py confirm <id>`.")
 
     if HTTP_CLIENT.search(command) and SALESFORCE_HOST.search(command) and HTTP_WRITE.search(command):
         block("G3: raw HTTP writes to Salesforce are not allowed.")
