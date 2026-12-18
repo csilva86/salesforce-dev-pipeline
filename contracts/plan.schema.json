@@ -5,12 +5,33 @@
   "description": "Written by the planner for one ready task: which files change, which agent writes each one, and which test proves each acceptance criterion. scripts/check_scope.py holds the run to this plan.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "task_id", "summary", "approach", "files", "verification", "test_classes"],
+  "required": [
+    "schema_version",
+    "task_id",
+    "summary",
+    "approach",
+    "files",
+    "verification",
+    "test_classes"
+  ],
   "properties": {
-    "schema_version": { "const": 1 },
-    "task_id": { "type": "string", "pattern": "^(GAP|REQ)-[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
-    "summary": { "type": "string", "minLength": 10, "maxLength": 500 },
-    "approach": { "type": "string", "minLength": 10, "maxLength": 4000 },
+    "schema_version": {
+      "const": 1
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^(GAP|REQ)-[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 500
+    },
+    "approach": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 4000
+    },
     "files": {
       "type": "array",
       "minItems": 1,
@@ -18,12 +39,36 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["path", "agent", "action", "purpose"],
+        "required": [
+          "path",
+          "agent",
+          "action",
+          "purpose"
+        ],
         "properties": {
-          "path": { "type": "string", "pattern": "^force-app/main/default/[^\\s\\\\]+$" },
-          "agent": { "enum": ["dev-apex", "dev-lwc", "dev-metadata", "dev-tests"] },
-          "action": { "enum": ["create", "modify"] },
-          "purpose": { "type": "string", "minLength": 5, "maxLength": 300 }
+          "path": {
+            "type": "string",
+            "pattern": "^force-app/main/default/[^\\s\\\\]+$"
+          },
+          "agent": {
+            "enum": [
+              "dev-apex",
+              "dev-lwc",
+              "dev-metadata",
+              "dev-tests"
+            ]
+          },
+          "action": {
+            "enum": [
+              "create",
+              "modify"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 300
+          }
         }
       }
     },
@@ -34,11 +79,28 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["criterion", "verified_by", "reference"],
+        "required": [
+          "criterion",
+          "verified_by",
+          "reference"
+        ],
         "properties": {
-          "criterion": { "type": "integer", "minimum": 1 },
-          "verified_by": { "enum": ["apex-test", "jest-test", "org-assessment"] },
-          "reference": { "type": "string", "minLength": 3, "maxLength": 200 }
+          "criterion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "verified_by": {
+            "enum": [
+              "apex-test",
+              "jest-test",
+              "org-assessment"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          }
         }
       }
     },
@@ -46,11 +108,28 @@
       "description": "Apex test classes that `sf project deploy validate --test-level RunSpecifiedTests` runs (M4).",
       "type": "array",
       "uniqueItems": true,
-      "items": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,39}Test$" }
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_]{0,39}Test$"
+      }
     },
     "risks": {
       "type": "array",
-      "items": { "type": "string", "minLength": 5, "maxLength": 500 }
+      "items": {
+        "type": "string",
+        "minLength": 5,
+        "maxLength": 500
+      }
+    },
+    "retrieved": {
+      "description": "Files the orchestrator retrieved from the dev org (sf project retrieve start) so the plan works on the org's real state. They may appear as changes; files the plan modifies are listed in `files` too.",
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 40,
+      "items": {
+        "type": "string",
+        "pattern": "^force-app/main/default/[^\\s\\\\]+$"
+      }
     }
   }
 }

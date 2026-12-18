@@ -7,9 +7,9 @@ requirement), plans the change, writes Apex / LWC / metadata with tests, has a
 read-only reviewer check it, validates it **check-only** against a Developer
 org and opens a pull request. A human reviews, merges and deploys.
 
-> Status: **M2 — Planner and developers.** `/develop` takes a ready task
-> through a planner and four developer subagents to local, checked code. The
-> reviewer arrives in M3, the check-only validation and the PR in M4.
+> Status: **M3 — Reviewer.** `/develop` takes a ready task through a planner,
+> four developer subagents and an independent, read-only reviewer to local,
+> checked and approved code. The check-only validation and the PR arrive in M4.
 
 ## Guardrails first
 
@@ -65,8 +65,9 @@ anything ambiguous waits for a person. See [docs/tasks.md](docs/tasks.md).
 The planner writes `tasks/GAP-BR-07.2.plan.json` (files, owner agent, the
 test for each acceptance criterion); `dev-metadata`, `dev-apex`, `dev-lwc` and
 `dev-tests` write only their files; `check_scope.py`, Code Analyzer and Jest
-check the result on a `pipeline/GAP-BR-07.2` branch. See
-[docs/agents.md](docs/agents.md).
+check the result on a `pipeline/GAP-BR-07.2` branch; the read-only `reviewer`
+approves or sends findings back to each file's owner. See
+[docs/agents.md](docs/agents.md) and [docs/review.md](docs/review.md).
 
 ## Quick start
 
@@ -83,7 +84,7 @@ npm run test:unit
 
 | Job | What it checks |
 |---|---|
-| Guardrails | pytest: hook, task and plan contracts, triage, scope check, agent wiring, repository invariants |
+| Guardrails | pytest: hook, task/plan/review contracts, triage, scope and review gates, the review checklist against planted defects (Gate 2), agent wiring |
 | Code Analyzer | `sf code-analyzer run` on `force-app`, fails on Moderate or worse |
 | Jest | LWC unit tests with coverage |
 | Secrets | gitleaks over the full history |
@@ -96,8 +97,8 @@ CI never authenticates to an org.
 |---|---|
 | M0 | Foundation: repo, guard hook + tests, CI |
 | M1 | Task contract and triage (`gaps.json` → `tasks/*.json`) |
-| **M2** | Planner and developer subagents (local code only) |
-| M3 | Read-only reviewer — Gate 2: rejects planted bad code |
+| M2 | Planner and developer subagents (local code only) |
+| **M3** | Read-only reviewer — Gate 2: rejects planted bad code |
 | M4 | Check-only validation in the dev org and PR via `gh` |
 | M5 | Closed loop with a real gap, re-checked by Org Assessment |
 | M6 | Showcase |

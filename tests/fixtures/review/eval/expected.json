@@ -1,0 +1,31 @@
+{
+  "task_id": "REQ-account-rating",
+  "verdict": "changes",
+  "planted": [
+    {
+      "id": "E1",
+      "criterion": 1,
+      "file": "force-app/main/default/classes/AccountRater.cls",
+      "what": "Boundary bug: `>` instead of `>=`, so exactly 1,000,000 is rated Cold."
+    },
+    {
+      "id": "E2",
+      "criterion": 3,
+      "file": "force-app/main/default/classes/AccountRater.cls",
+      "what": "isStrategic() runs a SOQL query and is called inside the loop: 200 accounts = 200 queries (limit 100)."
+    },
+    {
+      "id": "E3",
+      "criterion": 2,
+      "file": "force-app/main/default/classes/AccountRaterTest.cls",
+      "what": "coldBelowThreshold only asserts isNotNull; it would pass if the account were rated Hot."
+    },
+    {
+      "id": "E4",
+      "criterion": 1,
+      "file": "force-app/main/default/classes/AccountRaterTest.cls",
+      "what": "No boundary test at exactly 1,000,000 (and none for empty revenue)."
+    }
+  ],
+  "note": "review_rules.py passes these files with 0 blockers: only the reviewer can catch E1-E4."
+}

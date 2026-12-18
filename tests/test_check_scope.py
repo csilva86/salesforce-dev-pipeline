@@ -244,3 +244,108 @@ def test_validate_skips_plans(tmp_path: Path, task: dict, plan: dict) -> None:
         capture_output=True, text=True, timeout=60,
     )
     assert result.returncode == 0 and "1 valid, 0 invalid" in result.stdout
+
+
+# --- retrieved files (M3) --------------------------------------------------------
+
+
+def test_retrieved_files_are_allowed(repo: Path, plan: dict) -> None:
+    gvs = SRC + "globalValueSets/Loss_Reasons.globalValueSet-meta.xml"
+    write(repo, gvs, "<GlobalValueSet/>\n")
+    assert any(gvs in p for p in check(repo))
+    plan["retrieved"] = [gvs, FIELD]
+    save(repo, "tasks/GAP-BR-07.2.plan.json", plan)
+    assert check(repo) == []
+
+
+# --- the review gate (M3) --------------------------------------------------------
+
+
+def round_(n: int, verdict: str, blockers: int = 0) -> dict:
+    findings = [] if verdict == "approve" else [{
+        "severity": "blocker", "file": TEST, "owner": "dev-tests", "message": "Test does not assert the order."}]
+    return {"round": n, "verdict": verdict, "summary": f"Round {n} of the review.", "rules_blockers": blockers,
+            "criteria": [{"criterion": i, "proven": verdict == "approve", "note": "checked"} for i in (1, 2, 3)],
+            "findings": findings}
+
+
+def review(repo: Path, *rounds: dict, task_id: str = "GAP-BR-07.2") -> None:
+    save(repo, "tasks/GAP-BR-07.2.review.json", {"schema_version": 1, "task_id": task_id, "rounds": list(rounds)})
+
+
+def test_reviewed_requires_a_review(repo: Path) -> None:
+    assert any("review not found" in p for p in check(repo, reviewed=True))
+
+
+def test_reviewed_passes_after_approval(repo: Path) -> None:
+    review(repo, round_(1, "changes"), round_(2, "approve"))
+    assert check(repo, reviewed=True) == []
+
+
+@pytest.mark.parametrize(
+    "rounds,message",
+    [
+        ([round_(1, "changes")], "has not approved"),
+        ([round_(1, "changes"), round_(3, "approve")], "numbered 1..n"),
+        ([round_(1, "changes"), round_(2, "changes"), round_(3, "changes"), round_(4, "approve")], "more than the 3"),
+    ],
+)
+def test_review_gate_refuses(repo: Path, rounds: list[dict], message: str) -> None:
+    write(repo, "pipeline.config.json", '{"devOrgAlias": "pipeline-dev", "reviewRounds": 2}')
+    git(repo, "add", "pipeline.config.json")
+    git(repo, "commit", "-q", "-m", "config")
+    review(repo, *rounds)
+    assert any(message in p for p in check(repo, reviewed=True))
+
+
+def test_an_approval_cannot_hide_defects(repo: Path) -> None:
+    """The schema refuses an 'approve' with blockers or unproven criteria."""
+    bad = round_(1, "approve")
+    bad["criteria"][0]["proven"] = False
+    review(repo, bad)
+    assert any("review: rounds/0" in p for p in check(repo, reviewed=True))
+    bad = round_(1, "approve", blockers=2)
+    review(repo, bad)
+    assert any("rules_blockers" in p for p in check(repo, reviewed=True))
+
+
+def test_gate_reruns_the_rules(repo: Path, plan: dict) -> None:
+    """An approved review does not protect code that breaks the checklist now."""
+    svc = SRC + "classes/LossReasonService.cls"
+    plan["files"].append({"path": svc, "agent": "dev-apex", "action": "create", "purpose": "service"})
+    save(repo, "tasks/GAP-BR-07.2.plan.json", plan)
+    write(repo, svc, "/** d */\npublic class LossReasonService {\n  /** d */\n  public static void m() {}\n}\n")
+    review(repo, round_(1, "approve"))
+    assert any("APX-SHARING" in p for p in check(repo, reviewed=True))
+
+
+def test_review_for_another_task(repo: Path) -> None:
+    review(repo, round_(1, "approve"), task_id="GAP-BR-04.1")
+    assert any("does not match" in p for p in check(repo, reviewed=True))
+
+
+# --- the reviewer's evaluation fixture (Gate 2, manual part) -----------------------
+
+EVAL = ROOT / "tests" / "fixtures" / "review" / "eval"
+
+
+def test_eval_fixture_is_a_valid_run() -> None:
+    task = json.loads((EVAL / "tasks" / "REQ-account-rating.json").read_text(encoding="utf-8"))
+    plan = json.loads((EVAL / "tasks" / "REQ-account-rating.plan.json").read_text(encoding="utf-8"))
+    assert g2t.validation_errors(task) == []
+    assert cs.check_task(task, "REQ-account-rating") == []
+    assert cs.check_plan(plan, task) == []
+
+
+def test_eval_defects_are_invisible_to_the_script() -> None:
+    """E1-E4 need judgement: the mechanical checklist passes these files."""
+    import review_rules as rr
+
+    files = sorted((EVAL / "force-app" / "main" / "default" / "classes").glob("*.cls"))
+    assert len(files) == 2
+    assert rr.run(files) == []
+    expected = json.loads((EVAL / "expected.json").read_text(encoding="utf-8"))
+    assert expected["verdict"] == "changes"
+    assert [p["id"] for p in expected["planted"]] == ["E1", "E2", "E3", "E4"]
+    for p in expected["planted"]:
+        assert (EVAL / p["file"]).is_file()
