@@ -497,7 +497,9 @@ def cmd_confirm(args) -> int:
 
 
 def cmd_validate(args) -> int:
-    files = [Path(f) for f in args.files] or sorted(Path(args.out).glob("*.json"))
+    files = [Path(f) for f in args.files] or sorted(
+        p for p in Path(args.out).glob("*.json") if not p.name.endswith(".plan.json")
+    )
     v = validator()
     failed = 0
     for f in files:

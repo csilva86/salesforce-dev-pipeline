@@ -19,7 +19,7 @@ what you were trying to do.
 | **G1** | **Only the dev org** | Every `sf` command that touches an org names `--target-org pipeline-dev` (the alias in `pipeline.config.json`). No default org, no other alias, no dev hub. |
 | **G2** | **No real deploy** | Only `sf project deploy validate` (check-only) with `--test-level RunSpecifiedTests` or `RunLocalTests`. `deploy start/quick/resume` are the human's job. |
 | **G3** | **No data changes** | No `sf data create/update/delete/upsert/import`, no anonymous Apex (`sf apex run`), no `sf project delete`, no raw HTTP writes to Salesforce. Reads (`sf data query`) are fine. |
-| **G4** | **Write only where allowed** | Never write `.claude/`, `.github/`, `pipeline.config.json` or anything outside the repo. Never read CLI auth (`.sf/`, `.sfdx/`), keys or `.env`. Pipeline agents write only `force-app/` and `tasks/`. |
+| **G4** | **Write only in the lane** | File tools write only `force-app/`, `tasks/` and `runs/`. Scripts, contracts, tests, CI and config change only through the human's PRs. Each subagent writes only its files of the plan; `scripts/check_scope.py` fails a run that touches anything else. Never read CLI auth (`.sf/`, `.sfdx/`), keys or `.env`. |
 | **G5** | **A person approves** | The pipeline ends at a PR. Only tasks with `status: ready` are worked on; `needs-confirmation` tasks wait for the human to run `gaps_to_tasks.py confirm` (agents are blocked from running it and must not edit `status` by hand). |
 | **G6** | **Tests prove it** | Each new Apex class has ≥ 85 % coverage from its own tests; every acceptance criterion maps to at least one test; CI (pytest, Code Analyzer, Jest, gitleaks) is green. |
 | **G7** | **Client data stays home** | Snapshots, reports and run logs are git-ignored. Never paste org data, usernames or IDs from a real client into commits, PRs or docs. |
@@ -32,9 +32,11 @@ print, store or commit credentials of any kind.
 ```
 .claude/hooks/guard_sf.py   guardrail hook (tests: tests/test_guard_sf.py)
 .claude/settings.json       hook wiring + deny list
-.claude/agents/             subagents (from M2)
-.claude/skills/develop/     /develop orchestrator (from M2)
+.claude/agents/             planner, dev-metadata, dev-apex, dev-lwc, dev-tests (docs/agents.md)
+.claude/skills/develop/     /develop orchestrator
 contracts/task.schema.json  task contract (docs/tasks.md)
+contracts/plan.schema.json  plan contract: files, owners, verification
+scripts/check_scope.py      holds a run to its task and plan
 scripts/gaps_to_tasks.py    gaps.json / requirement -> tasks, triage, validate
 tasks/                      one JSON per task: tasks/<id>.json
 force-app/                  Salesforce source (API 65.0)
@@ -50,6 +52,7 @@ python -m pytest -q                                   # guardrail + repo tests
 npm run test:unit                                     # LWC Jest tests
 python scripts/gaps_to_tasks.py from-gaps <gaps.json> # gaps -> tasks/ (never overwrites)
 python scripts/gaps_to_tasks.py validate              # check tasks/*.json
+python scripts/check_scope.py <TASK_ID>               # the run touched only its plan
 sf code-analyzer run --workspace force-app --severity-threshold 3 --view table
 sf project deploy validate --source-dir force-app --target-org pipeline-dev \
   --test-level RunSpecifiedTests --tests <TestClass>  # check-only, from M4
@@ -57,7 +60,7 @@ sf project deploy validate --source-dir force-app --target-org pipeline-dev \
 
 ## Tasks
 
-Read `docs/tasks.md`. Work only on tasks whose `status` is `ready`. Never
+Start runs with `/develop` (`.claude/skills/develop/SKILL.md`). Read `docs/tasks.md` and `docs/agents.md`. Work only on tasks whose `status` is `ready`. Never
 change a task's `status`, `kind` or `acceptance` to make work fit; if a task
 looks wrong, stop and tell the human. `not-for-pipeline` tasks are reported,
 not built.

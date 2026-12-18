@@ -1,0 +1,246 @@
+"""M2: check_scope.py holds a run to its task and plan."""
+
+from __future__ import annotations
+
+import copy
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import check_scope as cs  # noqa: E402
+import gaps_to_tasks as g2t  # noqa: E402
+
+SRC = "force-app/main/default/"
+FIELD = SRC + "objects/Opportunity/fields/Loss_Reason__c.field-meta.xml"
+TEST = SRC + "classes/OpportunityLossReasonTest.cls"
+
+
+def git(repo: Path, *args: str) -> str:
+    out = subprocess.run(
+        ["git", "-c", "user.email=t@example.com", "-c", "user.name=t", "-c", "commit.gpgsign=false", *args],
+        cwd=repo, capture_output=True, text=True,
+    )
+    assert out.returncode == 0, out.stderr
+    return out.stdout
+
+
+def write(repo: Path, rel: str, text: str = "x\n") -> None:
+    p = repo / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+@pytest.fixture()
+def task() -> dict:
+    report = json.loads((ROOT / "tests" / "fixtures" / "gaps.sample.json").read_text(encoding="utf-8"))
+    gap = next(g for g in report["gaps"] if g["check_id"] == "BR-07.2")
+    t = g2t.task_from_gap(gap, report, "0" * 64)
+    assert t["status"] == "ready" and len(t["acceptance"]) == 3
+    return t
+
+
+@pytest.fixture()
+def plan() -> dict:
+    return {
+        "schema_version": 1,
+        "task_id": "GAP-BR-07.2",
+        "summary": "Set the active Loss Reason values and their order.",
+        "approach": "Modify the existing picklist field; prove it with describe-based Apex tests.",
+        "files": [
+            {"path": FIELD, "agent": "dev-metadata", "action": "modify", "purpose": "Active values in order."},
+            {"path": TEST, "agent": "dev-tests", "action": "create", "purpose": "Prove values and order."},
+        ],
+        "verification": [
+            {"criterion": 1, "verified_by": "apex-test", "reference": "OpportunityLossReasonTest.activeValuesAreExact"},
+            {"criterion": 2, "verified_by": "apex-test", "reference": "OpportunityLossReasonTest.valuesAreOrdered"},
+            {"criterion": 3, "verified_by": "org-assessment", "reference": "BR-07.2"},
+        ],
+        "test_classes": ["OpportunityLossReasonTest"],
+    }
+
+
+@pytest.fixture()
+def repo(tmp_path: Path, task: dict, plan: dict) -> Path:
+    """A repository where the run did exactly what the plan says."""
+    git(tmp_path, "init", "-q", "-b", "main")
+    write(tmp_path, FIELD, "<CustomField/>\n")
+    write(tmp_path, "README.md", "readme\n")
+    write(tmp_path, ".gitignore", "runs/\n")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "base")
+    git(tmp_path, "switch", "-q", "-c", "pipeline/GAP-BR-07.2")
+    write(tmp_path, "tasks/GAP-BR-07.2.json", g2t.dumps(task))
+    write(tmp_path, "tasks/GAP-BR-07.2.plan.json", json.dumps(plan))
+    write(tmp_path, FIELD, "<CustomField><changed/></CustomField>\n")
+    write(tmp_path, TEST, "@IsTest private class OpportunityLossReasonTest {}\n")
+    write(tmp_path, TEST + "-meta.xml", "<ApexClass/>\n")
+    return tmp_path
+
+
+def check(repo: Path, **kw) -> list[str]:
+    return cs.check(repo, "GAP-BR-07.2", "main", **kw)
+
+
+def save(repo: Path, rel: str, obj: dict) -> None:
+    write(repo, rel, json.dumps(obj))
+
+
+def test_clean_run_is_in_scope(repo: Path) -> None:
+    assert check(repo) == []
+
+
+def test_committed_changes_count_too(repo: Path) -> None:
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "run")
+    assert check(repo) == []
+    write(repo, SRC + "profiles/Admin.profile-meta.xml")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "sneaky")
+    assert any("profiles/Admin" in p for p in check(repo))
+
+
+@pytest.mark.parametrize(
+    "rel,message",
+    [
+        (SRC + "classes/Helper.cls", "not in the plan"),
+        (SRC + "profiles/Admin.profile-meta.xml", "not in the plan"),
+        ("scripts/check_scope.py", "outside the pipeline's lane"),
+        ("README.md", "outside the pipeline's lane"),
+        (".github/workflows/ci.yml", "outside the pipeline's lane"),
+    ],
+)
+def test_unplanned_changes_are_caught(repo: Path, rel: str, message: str) -> None:
+    write(repo, rel, "changed\n")
+    problems = check(repo)
+    assert any(message in p and rel in p for p in problems), problems
+
+
+def test_deleting_a_file_is_a_change(repo: Path) -> None:
+    (repo / "README.md").unlink()
+    assert any("README.md" in p for p in check(repo))
+
+
+def test_ignored_scratch_files_are_not_changes(repo: Path) -> None:
+    write(repo, "runs/GAP-BR-07.2/notes.md")
+    assert check(repo) == []
+
+
+def test_planned_files_must_be_done(repo: Path) -> None:
+    (repo / TEST).unlink()
+    git(repo, "checkout", "-q", "--", FIELD)
+    problems = check(repo)
+    assert any("planned but not written" in p and TEST in p for p in problems)
+    assert any("planned change not made" in p and FIELD in p for p in problems)
+
+
+def test_task_must_be_ready(repo: Path, task: dict) -> None:
+    task["status"] = "needs-confirmation"
+    save(repo, "tasks/GAP-BR-07.2.json", task)
+    assert any("only work on 'ready' tasks" in p for p in check(repo))
+
+
+def test_admin_actions_are_not_built(repo: Path, task: dict) -> None:
+    task.update(kind="admin-action", status="not-for-pipeline")
+    save(repo, "tasks/GAP-BR-07.2.json", task)
+    problems = check(repo)
+    assert any("not built by the pipeline" in p for p in problems)
+
+
+def test_missing_task_or_plan(tmp_path: Path) -> None:
+    assert any("task not found" in p for p in cs.check(tmp_path, "GAP-X", "main"))
+
+
+@pytest.mark.parametrize(
+    "mutate,message",
+    [
+        (lambda p: p["files"][1].update(agent="dev-apex"), "belongs to dev-tests, not dev-apex"),
+        (lambda p: p["files"].append({"path": SRC + "profiles/Admin.profile-meta.xml", "agent": "dev-metadata",
+                                      "action": "modify", "purpose": "grant access"}), "no agent may write"),
+        (lambda p: p["files"].append({"path": SRC + "flows/New.flow-meta.xml", "agent": "dev-metadata",
+                                      "action": "create", "purpose": "new flow"}), "no agent may write"),
+        (lambda p: p["files"].append(copy.deepcopy(p["files"][0])), "listed twice"),
+        (lambda p: p["verification"].pop(1), "criterion 2 has no verification"),
+        (lambda p: p["verification"].append({"criterion": 9, "verified_by": "apex-test",
+                                              "reference": "OpportunityLossReasonTest.x"}), "criterion 9 does not exist"),
+        (lambda p: p["verification"][2].update(verified_by="apex-test",
+                                               reference="OpportunityLossReasonTest.loop"), "closed loop"),
+        (lambda p: p["verification"][0].update(verified_by="org-assessment"), "needs a test"),
+        (lambda p: p["verification"][0].update(reference="OtherTest.x"), "not in test_classes"),
+        (lambda p: p.update(test_classes=["OpportunityLossReasonTest", "GhostTest"]), "GhostTest has no file"),
+        (lambda p: p.update(task_id="GAP-BR-04.1"), "does not match"),
+        (lambda p: p["files"][0].update(path="../outside.xml"), "plan: files/0/path"),
+        (lambda p: p.pop("verification"), "plan: (plan)"),
+    ],
+)
+def test_bad_plans_are_refused(repo: Path, plan: dict, mutate, message: str) -> None:
+    mutate(plan)
+    save(repo, "tasks/GAP-BR-07.2.plan.json", plan)
+    problems = check(repo, plan_only=True)
+    assert any(message in p for p in problems), problems
+
+
+def test_apex_code_needs_tests(repo: Path, plan: dict) -> None:
+    plan["files"] = [{"path": SRC + "classes/LossReasonService.cls", "agent": "dev-apex",
+                      "action": "create", "purpose": "service"}]
+    plan["verification"] = [{"criterion": 1, "verified_by": "jest-test", "reference": "x.test.js"},
+                            {"criterion": 2, "verified_by": "jest-test", "reference": "x.test.js"},
+                            {"criterion": 3, "verified_by": "org-assessment", "reference": "BR-07.2"}]
+    plan["test_classes"] = []
+    save(repo, "tasks/GAP-BR-07.2.plan.json", plan)
+    assert any("Apex code without Apex tests" in p for p in check(repo, plan_only=True))
+
+
+def test_plan_only_ignores_unwritten_files(repo: Path) -> None:
+    (repo / TEST).unlink()
+    assert check(repo, plan_only=True) == []
+
+
+def test_meta_companions_come_with_their_file(repo: Path) -> None:
+    write(repo, SRC + "classes/Helper.cls-meta.xml")
+    assert any("Helper.cls-meta.xml" in p for p in check(repo)), "a companion of an unplanned file is unplanned"
+
+
+@pytest.mark.parametrize(
+    "rel,agents",
+    [
+        ("classes/AccountService.cls", ["dev-apex"]),
+        ("classes/AccountServiceTest.cls", ["dev-tests"]),
+        ("triggers/AccountTrigger.trigger", ["dev-apex"]),
+        ("lwc/accountCard/accountCard.js", ["dev-lwc"]),
+        ("lwc/accountCard/__tests__/accountCard.test.js", ["dev-tests"]),
+        ("objects/Opportunity/fields/Loss_Reason__c.field-meta.xml", ["dev-metadata"]),
+        ("objects/Opportunity/validationRules/Loss_Reason_Required.validationRule-meta.xml", ["dev-metadata"]),
+        ("permissionsets/Sales_Rep.permissionset-meta.xml", ["dev-metadata"]),
+        ("profiles/Admin.profile-meta.xml", []),
+        ("flows/X.flow-meta.xml", []),
+        ("layouts/Account-Account Layout.layout-meta.xml", []),
+        ("classes/../../../../.github/x.cls", []),
+    ],
+)
+def test_agent_lanes(rel: str, agents: list[str]) -> None:
+    assert cs.agent_for(SRC + rel) == agents
+
+
+def test_cli_reports_problems() -> None:
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "check_scope.py"), "GAP-DOES-NOT-EXIST", "--plan-only"],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 1
+    assert "task not found" in result.stdout
+
+
+def test_validate_skips_plans(tmp_path: Path, task: dict, plan: dict) -> None:
+    write(tmp_path, "GAP-BR-07.2.json", g2t.dumps(task))
+    write(tmp_path, "GAP-BR-07.2.plan.json", json.dumps(plan))
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "gaps_to_tasks.py"), "--out", str(tmp_path), "validate"],
+        capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 0 and "1 valid, 0 invalid" in result.stdout
