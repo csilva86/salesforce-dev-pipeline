@@ -1,0 +1,13 @@
+{
+  "id": "loss-reason-required",
+  "text": "Quando uma oportunidade for perdida, o vendedor tem que informar o motivo da perda.",
+  "title": "Loss reason required on Closed Lost opportunities",
+  "business_rule": "Every lost opportunity records why it was lost.",
+  "area": "objects-config",
+  "severity": "high",
+  "kind": "metadata",
+  "acceptance": [
+    "An Opportunity with StageName = Closed Lost and no Loss_Reason__c cannot be saved.",
+    "An Opportunity with StageName = Closed Lost and a Loss_Reason__c saves normally."
+  ]
+}

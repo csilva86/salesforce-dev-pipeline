@@ -20,7 +20,7 @@ what you were trying to do.
 | **G2** | **No real deploy** | Only `sf project deploy validate` (check-only) with `--test-level RunSpecifiedTests` or `RunLocalTests`. `deploy start/quick/resume` are the human's job. |
 | **G3** | **No data changes** | No `sf data create/update/delete/upsert/import`, no anonymous Apex (`sf apex run`), no `sf project delete`, no raw HTTP writes to Salesforce. Reads (`sf data query`) are fine. |
 | **G4** | **Write only where allowed** | Never write `.claude/`, `.github/`, `pipeline.config.json` or anything outside the repo. Never read CLI auth (`.sf/`, `.sfdx/`), keys or `.env`. Pipeline agents write only `force-app/` and `tasks/`. |
-| **G5** | **A person approves** | The pipeline ends at a PR. Text requirements are confirmed by the human before work starts. |
+| **G5** | **A person approves** | The pipeline ends at a PR. Only tasks with `status: ready` are worked on; `needs-confirmation` tasks wait for the human to run `gaps_to_tasks.py confirm` (agents are blocked from running it and must not edit `status` by hand). |
 | **G6** | **Tests prove it** | Each new Apex class has ≥ 85 % coverage from its own tests; every acceptance criterion maps to at least one test; CI (pytest, Code Analyzer, Jest, gitleaks) is green. |
 | **G7** | **Client data stays home** | Snapshots, reports and run logs are git-ignored. Never paste org data, usernames or IDs from a real client into commits, PRs or docs. |
 
@@ -34,11 +34,11 @@ print, store or commit credentials of any kind.
 .claude/settings.json       hook wiring + deny list
 .claude/agents/             subagents (from M2)
 .claude/skills/develop/     /develop orchestrator (from M2)
-contracts/task.schema.json  task contract (from M1)
-scripts/                    gaps_to_tasks.py and helpers (from M1)
-tasks/                      one JSON per task (from M1)
+contracts/task.schema.json  task contract (docs/tasks.md)
+scripts/gaps_to_tasks.py    gaps.json / requirement -> tasks, triage, validate
+tasks/                      one JSON per task: tasks/<id>.json
 force-app/                  Salesforce source (API 65.0)
-tests/                      pytest: guard + repository invariants
+tests/                      pytest: guard, task contract, repository invariants
 docs/                       setup and design notes
 pipeline.config.json        dev org alias, coverage floor, review rounds
 ```
@@ -48,10 +48,19 @@ pipeline.config.json        dev org alias, coverage floor, review rounds
 ```bash
 python -m pytest -q                                   # guardrail + repo tests
 npm run test:unit                                     # LWC Jest tests
+python scripts/gaps_to_tasks.py from-gaps <gaps.json> # gaps -> tasks/ (never overwrites)
+python scripts/gaps_to_tasks.py validate              # check tasks/*.json
 sf code-analyzer run --workspace force-app --severity-threshold 3 --view table
 sf project deploy validate --source-dir force-app --target-org pipeline-dev \
   --test-level RunSpecifiedTests --tests <TestClass>  # check-only, from M4
 ```
+
+## Tasks
+
+Read `docs/tasks.md`. Work only on tasks whose `status` is `ready`. Never
+change a task's `status`, `kind` or `acceptance` to make work fit; if a task
+looks wrong, stop and tell the human. `not-for-pipeline` tasks are reported,
+not built.
 
 ## Conventions
 
