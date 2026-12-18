@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-account-rating-by-revenue",
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "changes",
+      "summary": "The code and tests follow the plan and all ten criteria map to a specific test. One open issue: Account.AnnualRevenue is Currency(18, 0), so 999,999.99 cannot be held as entered at the field's declared scale. If the org rounds it on save, criterion 3 leaves an Account showing 1,000,000 with Rating = Cold, which contradicts the business rule. The plan does not mention this, and the human must decide it. Limits of this review: nothing has been compiled or run, and the original AccountTrigger body and TaskTrigger are not in the repository. I therefore could not check the plan's description of what the trigger did before, or how TaskTrigger behaves with 200 Tasks.",
+      "rules_blockers": 0,
+      "criteria": [
+        {
+          "criterion": 1,
+          "proven": true,
+          "note": "insertAtThresholdIsHot inserts exactly 1,000,000 and asserts Hot; it would fail with > instead of >=."
+        },
+        {
+          "criterion": 2,
+          "proven": true,
+          "note": "insertAboveThresholdIsHot inserts 1,000,001 and asserts Hot on the re-queried record."
+        },
+        {
+          "criterion": 3,
+          "proven": true,
+          "note": "insertJustBelowThresholdIsCold proves the literal criterion (Rating = Cold), provided the before trigger sees the unrounded value. It does not check the stored AnnualRevenue, so it would not reveal a saved 1,000,000 rated Cold. See the major finding."
+        },
+        {
+          "criterion": 4,
+          "proven": true,
+          "note": "insertWithoutRevenueIsCold asserts null revenue and Cold."
+        },
+        {
+          "criterion": 5,
+          "proven": true,
+          "note": "updateToThresholdOrAboveTurnsHot asserts Cold before, then Hot at 1,000,000 and at 1,000,001."
+        },
+        {
+          "criterion": 6,
+          "proven": true,
+          "note": "updateBelowThresholdOrClearedTurnsCold asserts Hot before, then Cold for 999,999 and for null."
+        },
+        {
+          "criterion": 7,
+          "proven": true,
+          "note": "manualRatingIsReplacedOnSave covers Hot, Warm and Cold set by hand on update without a revenue change, and Warm and Cold on insert."
+        },
+        {
+          "criterion": 8,
+          "proven": true,
+          "note": "bulkInsertSetsRating inserts 200 mixed Accounts in one DML and asserts each Rating."
+        },
+        {
+          "criterion": 9,
+          "proven": true,
+          "note": "bulkUpdateCrossingThresholdSetsRating updates 200 Accounts in one DML, 100 in each direction, and asserts each Rating."
+        },
+        {
+          "criterion": 10,
+          "proven": true,
+          "note": "bulkInsertCreatesOneTaskPerAccount asserts 200 Tasks, 200 distinct WhatIds and the exact Subject."
+        }
+      ],
+      "findings": [
+        {
+          "severity": "major",
+          "file": "tasks/REQ-account-rating-by-revenue.plan.json",
+          "line": 29,
+          "criterion": 3,
+          "owner": "planner",
+          "message": "Account.AnnualRevenue is Currency(18, 0), but criterion 3 uses 999,999.99 and the plan does not address the mismatch. setRating runs before save and compares the value in memory. If that value is still 999,999.99 there and the org rounds it on save, the Account is stored with AnnualRevenue = 1,000,000 and Rating = Cold, against the business rule, and the next save of any field turns it Hot. If the value is already rounded when the trigger sees it, the Rating is Hot and the test fails. I have not confirmed which happens in this org. The named test asserts only Rating, so it would pass in the first case and hide the inconsistency.",
+          "fix": "Stop and ask the human; do not edit the acceptance criteria. Options: (a) keep criterion 3 as written, accept the possible mismatch and record it in the plan's risks; or (b) have the rule follow the stored whole-number value, so the human changes criterion 3 to 999,999 and setRating compares AnnualRevenue rounded to scale 0, with a test for 999,999.99 that asserts the stored revenue and Rating agree. Then update the plan, and the code and test if (b) is chosen."
+        },
+        {
+          "severity": "minor",
+          "file": "tasks/REQ-account-rating-by-revenue.plan.json",
+          "line": 39,
+          "criterion": 10,
+          "owner": "planner",
+          "message": "The plan mentions TaskTrigger but does not list it as retrieved or assess it. Tasks used to be inserted one per future call; they now arrive in one DML of 200. If TaskTrigger has per-record SOQL, DML or future calls on insert, it could now hit limits. bulkInsertCreatesOneTaskPerAccount should expose this in the check-only validation.",
+          "fix": "Read TaskTrigger in the dev org, confirm its insert path is safe for 200 Tasks, and note the result in the plan."
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "verdict": "approve",
+      "summary": "Both round 1 findings are resolved. Rating now compares AnnualRevenue rounded half up to scale 0, and the new test for 999,999.99 asserts both the stored 1,000,000 and Hot. The queried org source confirms that AccountTrigger only made the per-record future call, and that TaskTrigger has logic only on after update, so 200 inserted Tasks run no logic there. All 11 criteria map to a test with a specific assertion. This approval is from reading only: nothing has been compiled or run. The check-only validation must still confirm that the org stores 999,999.99 as 1,000,000; if it does not, insertRoundedUpToThresholdIsHot fails.",
+      "rules_blockers": 0,
+      "criteria": [
+        {
+          "criterion": 1,
+          "proven": true,
+          "note": "insertAtThresholdIsHot inserts exactly 1,000,000 and asserts Hot; it would fail with > instead of >=."
+        },
+        {
+          "criterion": 2,
+          "proven": true,
+          "note": "insertAboveThresholdIsHot inserts 1,000,001 and asserts Hot on the re-queried record."
+        },
+        {
+          "criterion": 3,
+          "proven": true,
+          "note": "insertJustBelowThresholdIsCold now inserts 999,999, the nearest whole value below the threshold, and asserts Cold."
+        },
+        {
+          "criterion": 4,
+          "proven": true,
+          "note": "insertRoundedUpToThresholdIsHot inserts 999,999.99 and asserts stored AnnualRevenue = 1,000,000 and Rating = Hot. It fails if the org stores the value differently or the Rating does not match."
+        },
+        {
+          "criterion": 5,
+          "proven": true,
+          "note": "insertWithoutRevenueIsCold asserts null revenue and Cold."
+        },
+        {
+          "criterion": 6,
+          "proven": true,
+          "note": "updateToThresholdOrAboveTurnsHot asserts Cold before, then Hot at 1,000,000 and at 1,000,001."
+        },
+        {
+          "criterion": 7,
+          "proven": true,
+          "note": "updateBelowThresholdOrClearedTurnsCold asserts Hot before, then Cold for 999,999 and for null."
+        },
+        {
+          "criterion": 8,
+          "proven": true,
+          "note": "manualRatingIsReplacedOnSave covers Hot, Warm and Cold set by hand on update without a revenue change, and Warm and Cold on insert."
+        },
+        {
+          "criterion": 9,
+          "proven": true,
+          "note": "bulkInsertSetsRating inserts 200 mixed Accounts in one DML and asserts each Rating."
+        },
+        {
+          "criterion": 10,
+          "proven": true,
+          "note": "bulkUpdateCrossingThresholdSetsRating updates 200 Accounts in one DML, 100 in each direction, and asserts each Rating."
+        },
+        {
+          "criterion": 11,
+          "proven": true,
+          "note": "bulkInsertCreatesOneTaskPerAccount asserts 200 Tasks, 200 distinct WhatIds and the exact Subject."
+        }
+      ],
+      "findings": [
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AccountTriggerHandler.cls",
+          "line": 42,
+          "criterion": 4,
+          "owner": "dev-apex",
+          "message": "The ApexDoc states as fact that a before trigger sees the value as entered and that 999,999.99 is stored as 1,000,000. The plan lists the org's rounding as not yet verified. The tests check the stored value, but not what the trigger sees.",
+          "fix": "No change needed before validation. If insertRoundedUpToThresholdIsHot passes, the stored-value statement is confirmed; optionally reword the other to 'may still see the value as entered'."
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "verdict": "approve",
+      "summary": "The task, plan, handler and test now agree on an exact comparison: 999,999.99 is Cold and 1,000,000 is Hot, with no rounding left in the code. This matches the round 2 validation, where the org stored 999,999.99 as entered, and it removes the mismatch between Rating and stored value. The round 2 minor finding is resolved because the ApexDoc statements about rounding are gone. All 11 criteria map to a test with a specific assertion. The current version has not been validated in the org, so the check-only validation must be re-run; the failed result on file is for the round 2 version.",
+      "rules_blockers": 0,
+      "criteria": [
+        {
+          "criterion": 1,
+          "proven": true,
+          "note": "insertAtThresholdIsHot inserts exactly 1,000,000 and asserts Hot; it would fail with > instead of >=."
+        },
+        {
+          "criterion": 2,
+          "proven": true,
+          "note": "insertAboveThresholdIsHot inserts 1,000,001 and asserts Hot on the re-queried record."
+        },
+        {
+          "criterion": 3,
+          "proven": true,
+          "note": "insertJustBelowThresholdIsCold inserts 999,999 and asserts Cold."
+        },
+        {
+          "criterion": 4,
+          "proven": true,
+          "note": "insertWithCentsBelowThresholdIsCold inserts 999,999.99 and asserts the stored value is 999,999.99 and Rating is Cold; it would fail if the comparison rounded up."
+        },
+        {
+          "criterion": 5,
+          "proven": true,
+          "note": "insertWithoutRevenueIsCold asserts null revenue and Cold."
+        },
+        {
+          "criterion": 6,
+          "proven": true,
+          "note": "updateToThresholdOrAboveTurnsHot asserts Cold before, then Hot at 1,000,000 and at 1,000,001."
+        },
+        {
+          "criterion": 7,
+          "proven": true,
+          "note": "updateBelowThresholdOrClearedTurnsCold asserts Hot before, then Cold for 999,999 and for null."
+        },
+        {
+          "criterion": 8,
+          "proven": true,
+          "note": "manualRatingIsReplacedOnSave covers Hot, Warm and Cold set by hand on update without a revenue change, and Warm and Cold on insert."
+        },
+        {
+          "criterion": 9,
+          "proven": true,
+          "note": "bulkInsertSetsRating inserts 200 mixed Accounts in one DML and asserts each Rating."
+        },
+        {
+          "criterion": 10,
+          "proven": true,
+          "note": "bulkUpdateCrossingThresholdSetsRating updates 200 Accounts in one DML, 100 in each direction, and asserts each Rating."
+        },
+        {
+          "criterion": 11,
+          "proven": true,
+          "note": "bulkInsertCreatesOneTaskPerAccount asserts 200 Tasks, 200 distinct WhatIds and the exact Subject."
+        }
+      ],
+      "findings": []
+    }
+  ]
+}

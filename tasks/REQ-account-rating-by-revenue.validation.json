@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-account-rating-by-revenue",
+  "validated_at": "2026-12-18T21:58:20+00:00",
+  "target_org": "pipeline-dev",
+  "command": "sf project deploy validate --source-dir force-app/main/default/classes/AccountTriggerHandler.cls --source-dir force-app/main/default/triggers/AccountTrigger.trigger --source-dir force-app/main/default/classes/AccountTriggerHandlerTest.cls --test-level RunSpecifiedTests --tests AccountTriggerHandlerTest --target-org pipeline-dev --wait 30 --json",
+  "status": "passed",
+  "job_id": "0Afaj00000vnM09CAE",
+  "check_only": true,
+  "deploy_status": "Succeeded",
+  "tests_run": 12,
+  "test_failures": [],
+  "criteria": [
+    {
+      "criterion": 1,
+      "test": "AccountTriggerHandlerTest.insertAtThresholdIsHot",
+      "result": "passed"
+    },
+    {
+      "criterion": 2,
+      "test": "AccountTriggerHandlerTest.insertAboveThresholdIsHot",
+      "result": "passed"
+    },
+    {
+      "criterion": 3,
+      "test": "AccountTriggerHandlerTest.insertJustBelowThresholdIsCold",
+      "result": "passed"
+    },
+    {
+      "criterion": 4,
+      "test": "AccountTriggerHandlerTest.insertWithCentsBelowThresholdIsCold",
+      "result": "passed"
+    },
+    {
+      "criterion": 5,
+      "test": "AccountTriggerHandlerTest.insertWithoutRevenueIsCold",
+      "result": "passed"
+    },
+    {
+      "criterion": 6,
+      "test": "AccountTriggerHandlerTest.updateToThresholdOrAboveTurnsHot",
+      "result": "passed"
+    },
+    {
+      "criterion": 7,
+      "test": "AccountTriggerHandlerTest.updateBelowThresholdOrClearedTurnsCold",
+      "result": "passed"
+    },
+    {
+      "criterion": 8,
+      "test": "AccountTriggerHandlerTest.manualRatingIsReplacedOnSave",
+      "result": "passed"
+    },
+    {
+      "criterion": 9,
+      "test": "AccountTriggerHandlerTest.bulkInsertSetsRating",
+      "result": "passed"
+    },
+    {
+      "criterion": 10,
+      "test": "AccountTriggerHandlerTest.bulkUpdateCrossingThresholdSetsRating",
+      "result": "passed"
+    },
+    {
+      "criterion": 11,
+      "test": "AccountTriggerHandlerTest.bulkInsertCreatesOneTaskPerAccount",
+      "result": "passed"
+    }
+  ],
+  "coverage": [
+    {
+      "name": "AccountTriggerHandler",
+      "percent": 100.0,
+      "floor": 85,
+      "ok": true
+    },
+    {
+      "name": "AccountTrigger",
+      "percent": 100.0,
+      "floor": 85,
+      "ok": true
+    }
+  ],
+  "component_failures": [],
+  "problems": []
+}
