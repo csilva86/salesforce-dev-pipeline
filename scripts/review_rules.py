@@ -340,7 +340,17 @@ def run(paths: list[Path], extra: list[Finding] | None = None) -> list[Finding]:
     return findings
 
 
+
+def utf8_output() -> None:
+    """Windows pipes default to the ANSI code page; print UTF-8 so names like 'Área' or '→' never crash."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
 def main(argv: list[str] | None = None) -> int:
+    utf8_output()
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("paths", nargs="*")
     ap.add_argument("--task", help="review the Apex files of tasks/<TASK_ID>.plan.json")

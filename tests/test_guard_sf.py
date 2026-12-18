@@ -333,3 +333,82 @@ def test_commits_only_on_pipeline_branches(project: Path, branch: str) -> None:
 
 def test_commit_outside_a_repository_is_blocked(project: Path) -> None:
     assert run_hook(project, bash('git commit -m "x"')).returncode == 2
+
+
+# --- Windows: accented paths and the ANSI code page (found in the first real M4 run) ---------
+
+
+@pytest.fixture()
+def accented(tmp_path: Path) -> Path:
+    root = tmp_path / "Área de Trabalho" / "Página Empresa" / "repo"
+    root.mkdir(parents=True)
+    (root / "pipeline.config.json").write_text(json.dumps({"devOrgAlias": ALIAS}), encoding="utf-8")
+    return root
+
+
+def run_hook_windows(project: Path, event: dict) -> subprocess.CompletedProcess:
+    """Claude Code sends UTF-8 bytes; a Windows Python reads stdin as cp1252 unless told otherwise."""
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(project), "PYTHONIOENCODING": "cp1252"}
+    payload = json.dumps(event, ensure_ascii=False).encode("utf-8")
+    return subprocess.run([sys.executable, str(HOOK)], input=payload, capture_output=True, env=env, timeout=30)
+
+
+@pytest.mark.parametrize("rel", ["runs/REQ-x/requirement.json", "tasks/REQ-x.json",
+                                 "force-app/main/default/classes/Ação.cls"])
+def test_writes_inside_an_accented_repository(accented: Path, rel: str) -> None:
+    result = run_hook_windows(accented, {"tool_name": "Write", "tool_input": {"file_path": str(accented / rel)}})
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+
+
+@pytest.mark.parametrize("rel,reason", [(".claude/settings.json", ".claude/"), ("../fora.txt", "outside"),
+                                        ("README.md", "only force-app/")])
+def test_protection_holds_in_an_accented_repository(accented: Path, rel: str, reason: str) -> None:
+    result = run_hook_windows(accented, {"tool_name": "Write", "tool_input": {"file_path": str(accented / rel)}})
+    assert result.returncode == 2
+    assert reason in result.stderr.decode("utf-8")
+
+
+def test_block_messages_with_accents_are_readable(accented: Path) -> None:
+    outside = accented.parent / "Ação.txt"
+    result = run_hook_windows(accented, {"tool_name": "Write", "tool_input": {"file_path": str(outside)}})
+    assert result.returncode == 2
+    assert "Ação.txt" in result.stderr.decode("utf-8")
+
+
+# --- quotes: separators inside quotes do not split commands ---------------------------------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'grep -nE "stdin|decode|encoding;x" .claude/hooks/guard_sf.py',
+        "python -c \"import sys; print(sys.stdin.encoding)\"",
+        "grep -n 'a|b' x.py | head -5; cat y",
+        "git log --format='%h | %s' -3",
+    ],
+)
+def test_quoted_separators_are_text(project: Path, command: str) -> None:
+    result = run_hook(project, bash(command))
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'echo "x; sf project deploy start -o pipeline-dev"',
+        "echo 'a' ; sf project deploy start -o pipeline-dev",
+        'grep "x" y | sf data delete record -o pipeline-dev',
+    ],
+)
+def test_quotes_do_not_hide_sf(project: Path, command: str) -> None:
+    assert run_hook(project, bash(command)).returncode == 2
+
+
+def test_split_segments() -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("guard", HOOK)
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    assert guard.split_segments('a "b;c" && d | e; f') == ['a "b;c" ', " d ", " e", " f"]
+    assert guard.split_segments("x 'unclosed ; y") == ["x 'unclosed ; y"]

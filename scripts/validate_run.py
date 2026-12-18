@@ -265,7 +265,17 @@ def validate(root: Path, task_id: str, from_json: Path | None = None, base: str 
     return record
 
 
+
+def utf8_output() -> None:
+    """Windows pipes default to the ANSI code page; print UTF-8 so names like 'Área' or '→' never crash."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
 def main(argv: list[str] | None = None) -> int:
+    utf8_output()
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("task_id")
     ap.add_argument("--from-json", type=Path, help="parse a saved `sf ... --json` output instead of calling sf")
