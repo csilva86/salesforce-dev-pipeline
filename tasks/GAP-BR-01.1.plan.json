@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "task_id": "GAP-BR-01.1",
+  "summary": "Create the Account_Rating_Manager permission set with read and edit on Account, so sales managers get this access through a permission set and not a profile.",
+  "approach": "The gap evidence says Account_Rating_Manager does not exist (found: false), so it is created, not retrieved. The permission set (label 'Account Rating Manager', with a short description) has a single objectPermissions block for Account: allowRead and allowEdit true; allowCreate, allowDelete, viewAllRecords and modifyAllRecords false. It grants no field, system, app or other object permissions: the criteria ask only for object access. Apex tests query ObjectPermissions by Parent.Name = 'Account_Rating_Manager' and SobjectType = 'Account', with no test data or DML. accessIsLeastPrivilege covers the negative side: create, delete, view all and modify all are false. No 200-record case applies, because there is no Apex logic to bulk test; the TST-NO-BULK warning is expected. Rejected: adding field access to Account.Rating (not in the criteria, a person should decide it) and a System.runAs test with record DML (depends on the org's profiles and sharing, and proves no more than the permission record).",
+  "files": [
+    {
+      "path": "force-app/main/default/permissionsets/Account_Rating_Manager.permissionset-meta.xml",
+      "agent": "dev-metadata",
+      "action": "create",
+      "purpose": "Permission set granting only read and edit on Account."
+    },
+    {
+      "path": "force-app/main/default/classes/AccountRatingManagerPermissionTest.cls",
+      "agent": "dev-tests",
+      "action": "create",
+      "purpose": "Prove the permission set grants read and edit on Account (grantsReadAndEditOnAccount) and nothing broader on it (accessIsLeastPrivilege)."
+    }
+  ],
+  "verification": [
+    {
+      "criterion": 1,
+      "verified_by": "apex-test",
+      "reference": "AccountRatingManagerPermissionTest.grantsReadAndEditOnAccount"
+    },
+    {
+      "criterion": 2,
+      "verified_by": "org-assessment",
+      "reference": "BR-01.1"
+    }
+  ],
+  "test_classes": [
+    "AccountRatingManagerPermissionTest"
+  ],
+  "risks": [
+    "The existing AccountTriggerHandler.setRating recalculates Rating from AnnualRevenue on every insert and update, so a rating a manager sets by hand is overwritten. This task does not change that; the business owner should confirm it is intended.",
+    "The permission set does not grant field access to Account.Rating. Managers whose profile or other permission sets do not give edit on that field still cannot change it.",
+    "The permission set is not assigned to anyone by this change; an admin assigns it to the sales managers after deploy. Record access still depends on sharing.",
+    "Existing Account access granted by profiles is not removed, because profiles are outside the pipeline."
+  ]
+}

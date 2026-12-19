@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "task_id": "GAP-BR-01.1",
+  "validated_at": "2026-12-19T01:38:28+00:00",
+  "target_org": "pipeline-dev",
+  "command": "sf project deploy validate --source-dir force-app/main/default/permissionsets/Account_Rating_Manager.permissionset-meta.xml --source-dir force-app/main/default/classes/AccountRatingManagerPermissionTest.cls --test-level RunSpecifiedTests --tests AccountRatingManagerPermissionTest --target-org pipeline-dev --wait 30 --json",
+  "status": "passed",
+  "job_id": "0Afaj00000vnug9CAA",
+  "check_only": true,
+  "deploy_status": "Succeeded",
+  "tests_run": 2,
+  "test_failures": [],
+  "criteria": [
+    {
+      "criterion": 1,
+      "test": "AccountRatingManagerPermissionTest.grantsReadAndEditOnAccount",
+      "result": "passed"
+    }
+  ],
+  "coverage": [],
+  "component_failures": [],
+  "problems": []
+}
