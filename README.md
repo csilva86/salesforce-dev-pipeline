@@ -7,12 +7,21 @@ requirement), plans the change, writes Apex / LWC / metadata with tests, has a
 read-only reviewer check it, validates it **check-only** against a Developer
 org and opens a pull request. A human reviews, merges and deploys.
 
-> Status: **M5 — Closed loop.** `/develop` takes a ready task through a
-> planner, four developer subagents, an independent read-only reviewer and a
-> check-only validation in the dev org, and opens a pull request with the
-> evidence once you say yes. You merge and deploy; `close_loop.py` records the
-> Org Assessment check coming back **met**. First real run: PR #7 (Account
-> rating, 11 criteria, 100 % coverage).
+> Status: **complete (M0–M6).** `/develop` takes a gap from Org Assessment,
+> or a written requirement, through a planner, four developer subagents, an
+> independent read-only reviewer and a check-only validation in a developer
+> org, and opens a pull request with the evidence once you say yes. You merge
+> and deploy; Org Assessment runs again and the gap comes back **met**.
+
+## Proven on a real org
+
+| Run | From | Outcome |
+|---|---|---|
+| [PR #7](https://github.com/csilva86/salesforce-dev-pipeline/pull/7) | a written requirement: Account rating by revenue | 11 criteria, 12 tests, 100 % coverage; found an existing trigger that would break at 200 records |
+| [PR #9](https://github.com/csilva86/salesforce-dev-pipeline/pull/9) · [PR #10](https://github.com/csilva86/salesforce-dev-pipeline/pull/10) | an Org Assessment gap: a missing permission set | built, validated, deployed by a person, and **met** on the next assessment |
+
+The full story of both runs, including what went wrong and was fixed:
+[docs/runs.md](docs/runs.md).
 
 ## Guardrails first
 
@@ -109,8 +118,8 @@ CI never authenticates to an org.
 | M2 | Planner and developer subagents (local code only) |
 | M3 | Read-only reviewer — Gate 2: rejects planted bad code (reviewer eval: 4/4) |
 | M4 | Check-only validation in the dev org and PR via `gh` (first real run: PR #7) |
-| **M5** | Closed loop with a real gap, re-checked by Org Assessment ([docs](docs/closed-loop.md)) |
-| M6 | Showcase |
+| M5 | Closed loop with a real gap, re-checked by Org Assessment ([docs](docs/closed-loop.md), PRs #9–#10) |
+| M6 | Showcase: [csllabs.com](https://csllabs.com/salesforce.html) and [docs/runs.md](docs/runs.md) |
 
 ## License
 
