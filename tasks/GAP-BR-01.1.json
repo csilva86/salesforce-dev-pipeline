@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "id": "GAP-BR-01.1",
+  "source": "org-assessment",
+  "origin": {
+    "project": "demo-pipeline-loop",
+    "check_id": "BR-01.1",
+    "business_rule_id": "BR-01",
+    "gaps_sha256": "847c1ea6cedb3fa01d7f5992efcb984b8c1040c65efb7b9149266e721b291bd5",
+    "generated_at": "2026-12-18T22:29:43-03:00",
+    "gap_status": "not_met"
+  },
+  "title": "The Account_Rating_Manager permission set grants read and edit on Account.",
+  "business_rule": "Sales managers maintain account ratings. They get read and edit access to accounts through a permission set of their own, never through a profile.",
+  "area": "permissions",
+  "severity": "medium",
+  "kind": "metadata",
+  "status": "ready",
+  "triage": {
+    "basis": "rule-type",
+    "reason": "Object access is granted through permission set metadata.",
+    "content_sha256": "bdfb9028d27abf62116bdcf9ac1298b5735e5ad410db7dd19b15ff41f94475e8"
+  },
+  "acceptance": [
+    "Permission set Account_Rating_Manager grants read and edit on Account.",
+    "Org Assessment check BR-01.1 reports met when the assessment is run again."
+  ],
+  "rule": {
+    "type": "object_access",
+    "permission_sets": [
+      "Account_Rating_Manager"
+    ],
+    "object": "Account",
+    "access": [
+      "read",
+      "edit"
+    ]
+  },
+  "evidence": [
+    {
+      "file": "permissions/permission-sets.json",
+      "where": {
+        "name": "Account_Rating_Manager"
+      },
+      "values": {
+        "found": false
+      }
+    }
+  ],
+  "recommendation": "Grant read and edit on Account through a permission set (Account_Rating_Manager) assigned to the users who need it, rather than through profiles."
+}

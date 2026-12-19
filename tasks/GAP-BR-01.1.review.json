@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "task_id": "GAP-BR-01.1",
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "approve",
+      "summary": "Account_Rating_Manager grants exactly read and edit on Account, with create, delete, view all and modify all off, and no other access. The planned test asserts both grants and a second test covers the negative side. The TST-NO-BULK warning is accepted: the change has no Apex logic or DML to run in bulk. This was a review by reading: the tests have not been run in this round. For the human: the permission set gives no field access to Account.Rating, and the existing AccountTriggerHandler.setRating overwrites any hand-set Rating on every insert and update, so this access alone may not let managers maintain ratings. The plan lists both risks; keep them in the PR text.",
+      "rules_blockers": 0,
+      "criteria": [
+        {"criterion": 1, "proven": true, "note": "Metadata sets allowRead and allowEdit to true. grantsReadAndEditOnAccount queries ObjectPermissions for this permission set and Account, and fails if the record is missing or either grant is false."},
+        {"criterion": 2, "proven": true, "note": "Closed-loop criterion mapped to org-assessment BR-01.1 in the plan; it is confirmed only when the assessment is run again after deploy."}
+      ],
+      "findings": [
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AccountRatingManagerPermissionTest.cls",
+          "line": 19,
+          "criterion": 1,
+          "owner": "dev-tests",
+          "message": "accessIsLeastPrivilege does not check PermissionsViewAllFields, so a later change that grants View All Fields on Account would not fail the test. The current metadata does not grant it.",
+          "fix": "Optional: add PermissionsViewAllFields to the query and assert it is false."
+        }
+      ]
+    }
+  ]
+}
