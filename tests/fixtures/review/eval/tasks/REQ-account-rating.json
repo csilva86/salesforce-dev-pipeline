@@ -15,7 +15,8 @@
   "triage": {
     "basis": "requirement",
     "reason": "Written requirement: a person confirms the task before agents start.",
-    "confirmed_at": "2026-12-18T15:05:00+00:00"
+    "confirmed_at": "2026-12-18T15:05:00+00:00",
+    "content_sha256": "acf8830c78ab7b852d0feb5102e0f49db6a7baab04768a28fcbf5098b4318421"
   },
   "acceptance": [
     "An account with AnnualRevenue >= 1,000,000 (including exactly 1,000,000) is rated Hot.",

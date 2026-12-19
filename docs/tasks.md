@@ -70,6 +70,41 @@ Two checks look at the whole gaps file, not just one gap. A `code` or
 - **it points at a profile:** a name with a space ("Standard User") is a
   profile, not a permission set. The pipeline does not edit profiles.
 
+## Agreeing to a task: fingerprint, reopen, exceptions
+
+When a task becomes `ready` (a gap task at creation, a requirement when you
+`confirm` it), `triage.content_sha256` records a fingerprint of what was
+agreed: title, business rule, area, severity, kind, acceptance criteria and
+exceptions. `check_scope.py` refuses a run whose task no longer matches it, so
+nobody — agent or person — can change a criterion silently.
+
+To change a ready task:
+
+```bash
+python scripts/gaps_to_tasks.py reopen <TASK_ID>     # back to needs-confirmation
+# edit tasks/<TASK_ID>.json
+python scripts/gaps_to_tasks.py validate
+python scripts/gaps_to_tasks.py confirm <TASK_ID>
+```
+
+`reopen` and `confirm` are human-only: the guard hook blocks agents from both.
+
+**Exceptions.** Rarely a class must break a review rule on purpose — for
+example, write audit records in system mode. A person adds it to the task:
+
+```json
+"exceptions": [
+  {"rule": "APX-USER-MODE", "scope": "AuditLogWriter",
+   "reason": "Audit rows must be written even for users who cannot read them."}
+]
+```
+
+Only `APX-USER-MODE` and `APX-SHARING` can be excepted, for one named class or
+trigger. `review_rules.py` reports matching findings as `accepted` instead of
+`blocker`; the reviewer checks the exception is used only there and only for
+that reason; the PR lists it. Loops, hardcoded ids, injection and tests
+without asserts are never excepted.
+
 ## Statuses
 
 | Status | Meaning | Who moves it on |

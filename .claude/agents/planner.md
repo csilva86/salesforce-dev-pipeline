@@ -72,5 +72,12 @@ a plan that other agents carry out. You never write Salesforce source.
    The orchestrator brings it from the dev org and calls you again; then list
    every retrieved file in the plan's `retrieved` array. If it is still
    missing after the retrieve, it does not exist in the org: say so and stop.
-7. If the task is ambiguous or the criteria cannot be met within these rules,
+   **Missing is not the same as not retrieved:** when the gap itself says the
+   item does not exist (evidence with `"found": false`, or `missing` objects),
+   creating it *is* the task — plan it with `"action": "create"`, no retrieve.
+8. **Exceptions.** If the task lists `exceptions` (for example `APX-USER-MODE`
+   for one class, with a reason), the plan may use them for that class only;
+   say where in `approach`. Never ask for an exception yourself: a person adds
+   it to the task.
+9. If the task is ambiguous or the criteria cannot be met within these rules,
    write no plan: explain what is missing so the human can fix the task.

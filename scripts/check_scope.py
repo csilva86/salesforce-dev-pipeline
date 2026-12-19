@@ -103,6 +103,15 @@ def check_task(task: dict, task_id: str) -> list[str]:
         )
     if task.get("kind") not in ("code", "metadata"):
         problems.append(f"task: kind {task.get('kind')!r} is not built by the pipeline")
+    if task.get("status") == "ready":
+        recorded = (task.get("triage") or {}).get("content_sha256")
+        if not recorded:
+            problems.append("task: no content fingerprint; a person runs `gaps_to_tasks.py reopen` and `confirm`")
+        elif recorded != g2t.content_sha256(task):
+            problems.append(
+                "task: changed after it was confirmed (title, rule, kind, acceptance or exceptions). "
+                "A person runs `python scripts/gaps_to_tasks.py reopen <id>`, checks it and confirms it again."
+            )
     return problems
 
 
@@ -246,7 +255,8 @@ def check_review(root: Path, task_id: str, plan: dict) -> list[str]:
     if last["verdict"] != "approve":
         problems.append(f"review: the last round ({last['round']}) asks for changes; the reviewer has not approved")
     files = [root / f["path"] for f in plan["files"] if f["path"].endswith((".cls", ".trigger"))]
-    blockers = [f for f in review_rules.run(files) if f.severity == "blocker"]
+    task = _load_json(root / "tasks" / f"{task_id}.json", "task", problems) or {}
+    blockers = [f for f in review_rules.run(files, exceptions=task.get("exceptions")) if f.severity == "blocker"]
     for b in blockers:
         problems.append(f"review_rules: {b.rule} {b.file}:{b.line} {b.message}")
     return problems

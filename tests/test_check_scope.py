@@ -194,6 +194,7 @@ def requirement_task(task: dict) -> dict:
                      "confirmed_at": "2026-12-18T15:05:00+00:00"})
     t.pop("rule")
     t["acceptance"] = t["acceptance"][:2] + ["Changing 200 opportunities at once keeps the values valid."]
+    t["triage"]["content_sha256"] = g2t.content_sha256(t)
     return t
 
 
@@ -380,3 +381,18 @@ def test_eval_defects_are_invisible_to_the_script() -> None:
     assert [p["id"] for p in expected["planted"]] == ["E1", "E2", "E3", "E4"]
     for p in expected["planted"]:
         assert (EVAL / p["file"]).is_file()
+
+
+# --- M5: content fingerprint -------------------------------------------------------------
+
+
+def test_task_changed_after_confirmation(repo: Path, task: dict) -> None:
+    task["acceptance"].insert(1, "Added after the person agreed.")
+    save(repo, "tasks/GAP-BR-07.2.json", task)
+    assert any("changed after it was confirmed" in p for p in check(repo, plan_only=True))
+
+
+def test_ready_task_without_fingerprint(repo: Path, task: dict) -> None:
+    task["triage"].pop("content_sha256")
+    save(repo, "tasks/GAP-BR-07.2.json", task)
+    assert any("no content fingerprint" in p for p in check(repo, plan_only=True))
