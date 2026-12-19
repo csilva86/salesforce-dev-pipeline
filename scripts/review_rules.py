@@ -24,6 +24,10 @@ Rules (blockers unless marked):
   TST-SEEALLDATA     @IsTest(SeeAllData=true)
   TST-NO-BULK        (warning) a test class with no 200-record case
   MAP-TEST           (with --task) a test method the plan names does not exist
+
+Exceptions: a task may list `exceptions` a person accepted (APX-USER-MODE or APX-SHARING, for one
+named class or trigger, with a reason). With --task, matching findings are reported as `accepted`
+instead of `blocker`; the reviewer still judges whether the reason holds.
 """
 
 from __future__ import annotations
@@ -55,10 +59,13 @@ VOID_METHOD = re.compile(r"\bvoid\s+(\w+)\s*\(", re.I)
 ASSERT = re.compile(r"\b(Assert\s*\.\s*\w+|System\s*\.\s*assert\w*)\s*\(", re.I)
 
 
+EXCEPTABLE = {"APX-USER-MODE", "APX-SHARING"}
+
+
 @dataclass
 class Finding:
     rule: str
-    severity: str  # "blocker" | "warning"
+    severity: str  # "blocker" | "warning" | "accepted"
     file: str
     line: int
     message: str
@@ -332,12 +339,21 @@ def task_files_and_mapping(root: Path, task_id: str) -> tuple[list[Path], list[F
     return files, findings
 
 
-def run(paths: list[Path], extra: list[Finding] | None = None) -> list[Finding]:
+def apply_exceptions(findings: list[Finding], exceptions: list[dict] | None) -> list[Finding]:
+    accepted = {(e["rule"], e["scope"]) for e in exceptions or [] if e.get("rule") in EXCEPTABLE}
+    for f in findings:
+        if f.severity == "blocker" and (f.rule, Path(f.file).stem) in accepted:
+            f.severity = "accepted"
+            f.message += " (accepted exception in the task)"
+    return findings
+
+
+def run(paths: list[Path], extra: list[Finding] | None = None, exceptions: list[dict] | None = None) -> list[Finding]:
     findings = list(extra or [])
     for p in paths:
         if p.is_file():
             findings += review_file(p)
-    return findings
+    return apply_exceptions(findings, exceptions)
 
 
 
@@ -358,9 +374,13 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     extra: list[Finding] = []
+    exceptions = None
     if args.task:
         try:
             paths, extra = task_files_and_mapping(ROOT, args.task)
+            task_path = ROOT / "tasks" / f"{args.task}.json"
+            if task_path.is_file():
+                exceptions = json.loads(task_path.read_text(encoding="utf-8")).get("exceptions")
         except (OSError, ValueError, KeyError) as exc:
             print(f"error: cannot read the plan of {args.task}: {exc}", file=sys.stderr)
             return 2
@@ -369,15 +389,18 @@ def main(argv: list[str] | None = None) -> int:
     else:
         paths = sorted([*SRC.glob("classes/*.cls"), *SRC.glob("triggers/*.trigger")])
 
-    findings = run(paths, extra)
+    findings = run(paths, extra, exceptions)
     blockers = [f for f in findings if f.severity == "blocker"]
+    accepted = [f for f in findings if f.severity == "accepted"]
     if args.json:
-        print(json.dumps({"files": len(paths), "blockers": len(blockers),
+        print(json.dumps({"files": len(paths), "blockers": len(blockers), "accepted": len(accepted),
                           "findings": [asdict(f) for f in findings]}, indent=2))
     else:
         for f in findings:
             print(f"{f.severity.upper():8} {f.rule:19} {f.file}:{f.line}  {f.message}")
-        print(f"\n{len(paths)} file(s), {len(blockers)} blocker(s), {len(findings) - len(blockers)} warning(s).")
+        warnings = len(findings) - len(blockers) - len(accepted)
+        print(f"\n{len(paths)} file(s), {len(blockers)} blocker(s), {warnings} warning(s)"
+              + (f", {len(accepted)} accepted exception(s)." if accepted else "."))
     return 1 if blockers else 0
 
 

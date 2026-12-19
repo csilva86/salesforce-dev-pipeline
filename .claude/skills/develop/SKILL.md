@@ -54,7 +54,8 @@ Show the task and **stop**: the human reviews it and runs
 
 ## 2. Check the task can start
 
-- `ready` → continue.
+- `ready` → continue. If `check_scope.py` later says the task changed after
+  it was confirmed, stop: the human runs `reopen`, checks it and `confirm`s it.
 - `needs-confirmation` → show `triage.reason`, ask the human to check the task
   and run `confirm` themselves; **stop**.
 - `not-for-pipeline` → show the `recommendation` as a to-do for an admin;
@@ -132,6 +133,10 @@ Append that round, unchanged, to `tasks/<TASK_ID>.review.json`
 file in round 1).
 
 - `approve` → go to 8.
+- a finding says the **task** is wrong (a criterion contradicts the business
+  rule or the org) → **stop**: the human runs
+  `python scripts/gaps_to_tasks.py reopen <TASK_ID>`, edits the task and
+  confirms it again. You never edit the task.
 - `changes` → send each finding to its `owner` (the planner first if the plan
   itself is wrong, then step 4's plan check), re-run step 6, and ask for the
   next round. After `reviewRounds` rounds of changes, **stop** and report the

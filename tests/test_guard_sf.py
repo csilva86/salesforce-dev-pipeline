@@ -412,3 +412,14 @@ def test_split_segments() -> None:
     spec.loader.exec_module(guard)
     assert guard.split_segments('a "b;c" && d | e; f') == ['a "b;c" ', " d ", " e", " f"]
     assert guard.split_segments("x 'unclosed ; y") == ["x 'unclosed ; y"]
+
+
+@pytest.mark.parametrize("command", ["python scripts/gaps_to_tasks.py reopen REQ-x",
+                                     "python scripts/gaps_to_tasks.py --out tasks reopen GAP-1"])
+def test_agents_cannot_reopen_tasks(project: Path, command: str) -> None:
+    result = run_hook(project, bash(command))
+    assert result.returncode == 2 and "G5" in result.stderr
+
+
+def test_reflog_is_read_only(project: Path) -> None:
+    assert run_hook(project, bash("git reflog -8")).returncode == 0

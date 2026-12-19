@@ -161,3 +161,23 @@ def test_repository_source_passes() -> None:
     """What is committed under force-app/ must pass the checklist (CI runs this)."""
     result = subprocess.run([sys.executable, str(ROOT / "scripts" / "review_rules.py")], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout
+
+
+# --- M5: accepted exceptions --------------------------------------------------------------
+
+
+def test_exception_accepts_only_its_rule_and_class(tmp_path: Path) -> None:
+    src = (FIX / "bad" / "SystemModeDml.cls").read_text(encoding="utf-8")
+    p = tmp_path / "SystemModeDml.cls"
+    p.write_text(src, encoding="utf-8")
+    exc = [{"rule": "APX-USER-MODE", "scope": "SystemModeDml", "reason": "Audit rows for every user."}]
+    findings = rr.run([p], exceptions=exc)
+    assert [f.severity for f in findings] == ["accepted"]
+    assert rr.run([p], exceptions=[{**exc[0], "scope": "OtherClass"}])[0].severity == "blocker"
+
+
+def test_loops_can_never_be_excepted(tmp_path: Path) -> None:
+    p = tmp_path / "LoopDmlService.cls"
+    p.write_text((FIX / "bad" / "LoopDmlService.cls").read_text(encoding="utf-8"), encoding="utf-8")
+    exc = [{"rule": "APX-LOOP-DML", "scope": "LoopDmlService", "reason": "Please let it through anyway."}]
+    assert rr.run([p], exceptions=exc)[0].severity == "blocker"

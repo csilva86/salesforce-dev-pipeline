@@ -38,6 +38,9 @@ Read every file of the plan in full, and the code it calls.
    unrelated.
 
 Every blocker from `review_rules.py` is a blocker finding of yours too.
+Findings it reports as `accepted` come from `exceptions` a person put in the
+task: check that the code uses the exception only in the named class and only
+for the reason given; anything beyond that is a blocker.
 
 ## Severity
 

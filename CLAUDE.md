@@ -20,7 +20,7 @@ what you were trying to do.
 | **G2** | **No real deploy** | Only `sf project deploy validate` (check-only) with `--test-level RunSpecifiedTests` or `RunLocalTests`, run through `scripts/validate_run.py`. `deploy start/quick/resume` are the human's job. |
 | **G3** | **No data changes** | No `sf data create/update/delete/upsert/import`, no anonymous Apex (`sf apex run`), no `sf project delete`, no raw HTTP writes to Salesforce. Reads (`sf data query`) are fine. |
 | **G4** | **Write only in the lane** | File tools write only `force-app/`, `tasks/` and `runs/`. Scripts, contracts, tests, CI and config change only through the human's PRs. Each subagent writes only its files of the plan; `scripts/check_scope.py` fails a run that touches anything else. Never read CLI auth (`.sf/`, `.sfdx/`), keys or `.env`. |
-| **G5** | **A person approves** | Only tasks with `status: ready` are worked on; `needs-confirmation` tasks wait for the human to run `gaps_to_tasks.py confirm`. The pipeline commits and pushes only its own `pipeline/<TASK_ID>` branch, and only after the human says yes; it opens the PR, never merges it (the hook blocks pushes to `main`, force pushes, history rewrites and `gh pr merge`). |
+| **G5** | **A person approves** | Only tasks with `status: ready` are worked on; `needs-confirmation` tasks wait for the human to run `gaps_to_tasks.py confirm`. A confirmed task carries a fingerprint: if its criteria change, the run stops until the human runs `reopen` and `confirm` again. The pipeline commits and pushes only its own `pipeline/<TASK_ID>` branch, and only after the human says yes; it opens the PR, never merges it (the hook blocks pushes to `main`, force pushes, history rewrites and `gh pr merge`). |
 | **G6** | **Tests prove it** | Each new Apex class has ≥ 85 % coverage from its own tests; every acceptance criterion maps to at least one test; CI (pytest, Code Analyzer, Jest, gitleaks) is green. |
 | **G7** | **Client data stays home** | Snapshots, reports and run logs are git-ignored. Never paste org data, usernames or IDs from a real client into commits, PRs or docs. |
 
@@ -41,6 +41,7 @@ scripts/check_scope.py      holds a run to its task, plan and review
 scripts/review_rules.py     mechanical review checklist for Apex (docs/review.md)
 scripts/validate_run.py     check-only validation in the dev org, coverage per class (docs/validation.md)
 scripts/pr_body.py          the pull request text, from task, plan, review and validation
+scripts/close_loop.py       proves a gap is met after deploy (tasks/<id>.closed.json)
 scripts/gaps_to_tasks.py    gaps.json / requirement -> tasks, triage, validate
 tasks/                      one JSON per task: tasks/<id>.json
 force-app/                  Salesforce source (API 65.0)
@@ -61,6 +62,7 @@ python scripts/review_rules.py --task <TASK_ID>       # mechanical review checkl
 python scripts/check_scope.py <TASK_ID> --reviewed    # ... and the reviewer approved
 python scripts/validate_run.py <TASK_ID>              # check-only in pipeline-dev
 python scripts/pr_body.py <TASK_ID>                   # tasks/<TASK_ID>.pr.md
+python scripts/close_loop.py <TASK_ID> <results.json> # after deploy + re-assessment (docs/closed-loop.md)
 sf code-analyzer run --workspace force-app --severity-threshold 3 --view table
 ```
 

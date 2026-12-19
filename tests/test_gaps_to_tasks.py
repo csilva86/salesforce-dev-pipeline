@@ -380,3 +380,77 @@ def test_output_survives_a_windows_pipe(tmp_path: Path) -> None:
                              "from-requirement", str(f)], capture_output=True, env=env, timeout=60)
     assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
     assert "Ação → Hot ✅" in result.stdout.decode("utf-8")
+
+
+# --- M5: fingerprints, reopen and exceptions ---------------------------------------------
+
+
+def test_ready_gap_tasks_carry_a_fingerprint(tasks: dict) -> None:
+    for task in tasks.values():
+        if task["status"] == "ready":
+            assert task["triage"]["content_sha256"] == g2t.content_sha256(task)
+        else:
+            assert "content_sha256" not in task["triage"]
+
+
+def test_fingerprint_covers_what_a_person_agreed_to(tasks: dict) -> None:
+    task = copy.deepcopy(tasks["GAP-BR-07.2"])
+    before = g2t.content_sha256(task)
+    task["acceptance"].append("A new criterion.")
+    assert g2t.content_sha256(task) != before
+    task = copy.deepcopy(tasks["GAP-BR-07.2"])
+    task["evidence"] = []  # evidence is not part of the agreement
+    assert g2t.content_sha256(task) == before
+
+
+def test_reopen_then_confirm(tmp_path: Path) -> None:
+    assert run("--out", str(tmp_path), "from-requirement", str(REQUIREMENT)).returncode == 0
+    path = tmp_path / "REQ-loss-reason-required.json"
+    assert run("--out", str(tmp_path), "confirm", "REQ-loss-reason-required").returncode == 0
+    confirmed = json.loads(path.read_text(encoding="utf-8"))
+    assert confirmed["triage"]["content_sha256"] == g2t.content_sha256(confirmed)
+
+    reopened = run("--out", str(tmp_path), "reopen", "REQ-loss-reason-required")
+    assert reopened.returncode == 0, reopened.stderr
+    task = json.loads(path.read_text(encoding="utf-8"))
+    assert task["status"] == "needs-confirmation"
+    assert "confirmed_at" not in task["triage"] and "content_sha256" not in task["triage"]
+
+    task["acceptance"].append("A Closed Lost opportunity keeps its reason after an edit.")
+    path.write_text(g2t.dumps(task), encoding="utf-8")
+    assert run("--out", str(tmp_path), "confirm", "REQ-loss-reason-required").returncode == 0
+    final = json.loads(path.read_text(encoding="utf-8"))
+    assert final["triage"]["content_sha256"] == g2t.content_sha256(final)
+    assert len(final["acceptance"]) == 3
+
+
+def test_reopen_only_ready_tasks(tmp_path: Path) -> None:
+    assert run("--out", str(tmp_path), "from-gaps", str(GAPS)).returncode == 0
+    for tid in ("GAP-BR-05.1", "GAP-BR-06.1"):
+        out = run("--out", str(tmp_path), "reopen", tid)
+        assert out.returncode == 2 and "only 'ready' tasks are reopened" in out.stderr
+
+
+def test_exceptions_in_a_requirement(tmp_path: Path) -> None:
+    req = json.loads(REQUIREMENT.read_text(encoding="utf-8"))
+    req["exceptions"] = [{"rule": "APX-USER-MODE", "scope": "LossReasonAudit",
+                          "reason": "Audit rows must be written even for users without access to them."}]
+    f = tmp_path / "r.json"
+    f.write_text(json.dumps(req), encoding="utf-8")
+    assert run("--out", str(tmp_path / "t"), "from-requirement", str(f)).returncode == 0
+    task = json.loads((tmp_path / "t" / "REQ-loss-reason-required.json").read_text(encoding="utf-8"))
+    assert task["exceptions"][0]["scope"] == "LossReasonAudit"
+    assert g2t.validation_errors(task) == []
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        {"rule": "APX-LOOP-SOQL", "scope": "X", "reason": "Loops are never excepted, whatever the reason."},
+        {"rule": "APX-USER-MODE", "scope": "X", "reason": "too short"},
+        {"rule": "APX-USER-MODE", "scope": "../x", "reason": "A long enough reason for the exception."},
+    ],
+)
+def test_schema_limits_exceptions(good: dict, exc: dict) -> None:
+    good["exceptions"] = [exc]
+    assert any(e.startswith("exceptions") for e in g2t.validation_errors(good))

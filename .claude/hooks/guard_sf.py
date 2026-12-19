@@ -143,7 +143,7 @@ HTTP_WRITE = re.compile(
 )
 
 # G5: only a person confirms a task (marks it ready for the agents).
-HUMAN_ONLY = re.compile(r"gaps_to_tasks(?:\.py)?\b[^\n;&|]*\bconfirm\b")
+HUMAN_ONLY = re.compile(r"gaps_to_tasks(?:\.py)?\b[^\n;&|]*\b(?:confirm|reopen)\b")
 
 SECRET_PATH = re.compile(
     r"(?:^|[\s/\\\"'=])(?:\.sfdx?|\.sf)(?:[/\\]|$|\s)"  # CLI auth folders
@@ -326,7 +326,8 @@ def check_shell(command: str) -> None:
         block("G4: CLI auth files, keys and .env files are off limits.")
 
     if HUMAN_ONLY.search(command):
-        block("G5: only a person confirms a task. Ask the human to run `python scripts/gaps_to_tasks.py confirm <id>`.")
+        block("G5: only a person confirms or reopens a task. Ask the human to run "
+              "`python scripts/gaps_to_tasks.py confirm <id>` (or `reopen <id>`) in their own terminal.")
 
     if HTTP_CLIENT.search(command) and SALESFORCE_HOST.search(command) and HTTP_WRITE.search(command):
         block("G3: raw HTTP writes to Salesforce are not allowed.")
@@ -356,7 +357,8 @@ def check_shell(command: str) -> None:
 
 PIPELINE_BRANCH = re.compile(r"^pipeline/[A-Za-z0-9][A-Za-z0-9._-]{0,70}$")
 GIT_READ = {"status", "diff", "log", "show", "branch", "rev-parse", "ls-files", "fetch", "remote",
-            "add", "restore", "switch", "checkout", "stash", "blame", "grep", "describe", "merge-base"}
+            "add", "restore", "switch", "checkout", "stash", "blame", "grep", "describe", "merge-base",
+            "reflog", "shortlog", "cat-file", "ls-remote", "show-ref", "for-each-ref"}
 GH_ALLOWED = {("pr", "create"), ("pr", "view"), ("pr", "checks"), ("pr", "status"), ("pr", "list"),
               ("pr", "diff"), ("auth", "status"), ("run", "list"), ("run", "view"), ("run", "watch")}
 

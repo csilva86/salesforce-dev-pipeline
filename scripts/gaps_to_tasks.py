@@ -4,6 +4,7 @@
     python scripts/gaps_to_tasks.py from-gaps <gaps.json> [--only CHECK_ID ...] [--dry-run] [--force]
     python scripts/gaps_to_tasks.py from-requirement <requirement.json> [--dry-run] [--force]
     python scripts/gaps_to_tasks.py confirm <TASK_ID>          # human only: the guard blocks agents
+    python scripts/gaps_to_tasks.py reopen <TASK_ID>           # human only: change a ready task, then confirm
     python scripts/gaps_to_tasks.py validate [task.json ...]   # default: every tasks/*.json
 
 Every task is validated against contracts/task.schema.json before it is
@@ -72,6 +73,16 @@ def _now() -> str:
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+CONTENT_FIELDS = ("title", "business_rule", "area", "severity", "kind", "acceptance", "exceptions")
+
+
+def content_sha256(task: dict) -> str:
+    """Fingerprint of what a person agreed to. A ready task whose content no longer matches
+    was changed after confirmation; check_scope.py refuses to run it."""
+    content = {k: task.get(k) for k in CONTENT_FIELDS}
+    return _sha256(json.dumps(content, sort_keys=True, ensure_ascii=False).encode("utf-8"))
 
 
 def task_id(prefix: str, raw: str) -> str:
@@ -342,6 +353,8 @@ def task_from_gap(gap: dict, report: dict, digest: str, missing: dict[str, str] 
     }
     if gap.get("recommendation"):
         task["recommendation"] = str(gap["recommendation"])[:2000]
+    if status == "ready":
+        task["triage"]["content_sha256"] = content_sha256(task)
     return task
 
 
@@ -350,7 +363,7 @@ def task_from_requirement(req: dict, text_bytes: bytes) -> dict:
     _require(req, ("id", "title", "business_rule", "acceptance", "area", "severity", "kind"), "requirement")
     kind = req["kind"]
     status = "not-for-pipeline" if kind in ("admin-action", "out-of-scope") else "needs-confirmation"
-    return {
+    task = {
         "schema_version": SCHEMA_VERSION,
         "id": task_id("REQ", str(req["id"]).removeprefix("REQ-")),
         "source": "requirement",
@@ -368,6 +381,9 @@ def task_from_requirement(req: dict, text_bytes: bytes) -> dict:
         "acceptance": list(req["acceptance"]),
         "evidence": [],
     }
+    if req.get("exceptions"):
+        task["exceptions"] = list(req["exceptions"])
+    return task
 
 
 # --------------------------------------------------------------------- validation and output
@@ -488,6 +504,7 @@ def cmd_confirm(args) -> int:
         raise TaskError(f"{args.task_id} is {task.get('status')!r}; only 'needs-confirmation' tasks are confirmed")
     task["status"] = "ready"
     task["triage"]["confirmed_at"] = _now()
+    task["triage"]["content_sha256"] = content_sha256(task)
     errors = validation_errors(task)
     if errors:
         raise TaskError("task is invalid after confirmation:\n  " + "\n  ".join(errors))
@@ -496,9 +513,28 @@ def cmd_confirm(args) -> int:
     return 0
 
 
+def cmd_reopen(args) -> int:
+    path = Path(args.out) / f"{args.task_id}.json"
+    try:
+        task = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise TaskError(f"cannot read {path}: {exc}") from None
+    if task.get("status") != "ready":
+        raise TaskError(f"{args.task_id} is {task.get('status')!r}; only 'ready' tasks are reopened")
+    task["status"] = "needs-confirmation"
+    task["triage"].pop("confirmed_at", None)
+    task["triage"].pop("content_sha256", None)
+    errors = validation_errors(task)
+    if errors:
+        raise TaskError("task is invalid after reopening:\n  " + "\n  ".join(errors))
+    path.write_text(dumps(task), encoding="utf-8", newline="\n")
+    print(f"{args.task_id} reopened: edit it, run `validate`, then `confirm` it again.")
+    return 0
+
+
 def cmd_validate(args) -> int:
     files = [Path(f) for f in args.files] or sorted(
-        p for p in Path(args.out).glob("*.json") if not p.name.endswith((".plan.json", ".review.json", ".validation.json"))
+        p for p in Path(args.out).glob("*.json") if not p.name.endswith((".plan.json", ".review.json", ".validation.json", ".closed.json"))
     )
     v = validator()
     failed = 0
@@ -544,6 +580,10 @@ def build_parser() -> argparse.ArgumentParser:
     c = sub.add_parser("confirm", help="mark a task ready (run by a person, not by an agent)")
     c.add_argument("task_id")
     c.set_defaults(func=cmd_confirm)
+
+    o = sub.add_parser("reopen", help="make a ready task editable again (run by a person, not by an agent)")
+    o.add_argument("task_id")
+    o.set_defaults(func=cmd_reopen)
 
     v = sub.add_parser("validate", help="check task files against the schema")
     v.add_argument("files", nargs="*")

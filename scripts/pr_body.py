@@ -105,6 +105,11 @@ def build(root: Path, task_id: str, base: str = "origin/main") -> tuple[str, str
         for f in minors:
             add(f"- `{f['file']}`: {f['message']}")
         add("")
+    if task.get("exceptions"):
+        add("**Accepted exceptions** (agreed by a person in the task):")
+        for e in task["exceptions"]:
+            add(f"- `{e['rule']}` in `{e['scope']}`: {e['reason']}")
+        add("")
     if plan.get("risks"):
         add("Risks the planner noted:")
         for r in plan["risks"]:
@@ -130,6 +135,8 @@ def build(root: Path, task_id: str, base: str = "origin/main") -> tuple[str, str
     if task["source"] == "org-assessment":
         add(f"2. Close the loop in the Org Assessment repository: run `/run-assessment` with the requirements "
             f"of project `{origin.get('project')}` on that org. Check `{origin['check_id']}` must come back **met**.")
+        add(f"3. Record it here: `python scripts/close_loop.py {task_id} <path to the new results.json>` "
+            f"and commit `tasks/{task_id}.closed.json`.")
     add("")
 
     add("---")

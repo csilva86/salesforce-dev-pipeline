@@ -21,35 +21,95 @@
     "evidence"
   ],
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": {
+      "const": 1
+    },
     "id": {
       "type": "string",
       "pattern": "^(GAP|REQ)-[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
     },
-    "source": { "enum": ["org-assessment", "requirement"] },
-    "origin": { "type": "object" },
-    "title": { "type": "string", "minLength": 5, "maxLength": 140 },
-    "business_rule": { "type": "string", "minLength": 5, "maxLength": 2000 },
-    "area": {
-      "enum": ["objects-config", "permissions", "automations", "licenses-users", "limits", "other"]
+    "source": {
+      "enum": [
+        "org-assessment",
+        "requirement"
+      ]
     },
-    "severity": { "enum": ["high", "medium", "low"] },
+    "origin": {
+      "type": "object"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 140
+    },
+    "business_rule": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 2000
+    },
+    "area": {
+      "enum": [
+        "objects-config",
+        "permissions",
+        "automations",
+        "licenses-users",
+        "limits",
+        "other"
+      ]
+    },
+    "severity": {
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ]
+    },
     "kind": {
       "description": "code: Apex/LWC with tests. metadata: fields, picklists, permission sets. admin-action: a person does it in Setup or with Salesforce. out-of-scope: the pipeline does not handle it.",
-      "enum": ["code", "metadata", "admin-action", "out-of-scope"]
+      "enum": [
+        "code",
+        "metadata",
+        "admin-action",
+        "out-of-scope"
+      ]
     },
     "status": {
       "description": "ready: agents may start. needs-confirmation: a person confirms (or corrects) the task first. not-for-pipeline: admin action or out of scope, reported only.",
-      "enum": ["ready", "needs-confirmation", "not-for-pipeline"]
+      "enum": [
+        "ready",
+        "needs-confirmation",
+        "not-for-pipeline"
+      ]
     },
     "triage": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["basis", "reason"],
+      "required": [
+        "basis",
+        "reason"
+      ],
       "properties": {
-        "basis": { "enum": ["rule-type", "area", "requirement", "default"] },
-        "reason": { "type": "string", "minLength": 5 },
-        "confirmed_at": { "type": "string", "format": "date-time" }
+        "basis": {
+          "enum": [
+            "rule-type",
+            "area",
+            "requirement",
+            "default"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 5
+        },
+        "confirmed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "content_sha256": {
+          "description": "SHA-256 of the task's content (title, business rule, area, severity, kind, acceptance, exceptions) when it became ready. check_scope.py refuses a run if the content changed afterwards.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
       }
     },
     "acceptance": {
@@ -57,14 +117,27 @@
       "minItems": 1,
       "maxItems": 30,
       "uniqueItems": true,
-      "items": { "type": "string", "minLength": 5, "maxLength": 500 }
+      "items": {
+        "type": "string",
+        "minLength": 5,
+        "maxLength": 500
+      }
     },
-    "recommendation": { "type": "string", "maxLength": 2000 },
+    "recommendation": {
+      "type": "string",
+      "maxLength": 2000
+    },
     "rule": {
       "description": "The Org Assessment rule the gap failed, as written in the requirements file.",
       "type": "object",
-      "required": ["type"],
-      "properties": { "type": { "type": "string" } }
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        }
+      }
     },
     "evidence": {
       "type": "array",
@@ -72,63 +145,199 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["file"],
+        "required": [
+          "file"
+        ],
         "properties": {
-          "file": { "type": "string" },
-          "where": { "type": "object" },
-          "values": { "type": "object" }
+          "file": {
+            "type": "string"
+          },
+          "where": {
+            "type": "object"
+          },
+          "values": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "exceptions": {
+      "description": "Exceptions to the review checklist that a person accepted for this task. Only APX-USER-MODE and APX-SHARING can be excepted, for one named class or trigger, with a reason.",
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "scope",
+          "reason"
+        ],
+        "properties": {
+          "rule": {
+            "enum": [
+              "APX-USER-MODE",
+              "APX-SHARING"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,79}$",
+            "description": "Class or trigger name"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 500
+          }
         }
       }
     }
   },
   "allOf": [
     {
-      "if": { "properties": { "source": { "const": "org-assessment" } } },
+      "if": {
+        "properties": {
+          "source": {
+            "const": "org-assessment"
+          }
+        }
+      },
       "then": {
         "properties": {
-          "id": { "pattern": "^GAP-" },
+          "id": {
+            "pattern": "^GAP-"
+          },
           "origin": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["check_id", "business_rule_id", "gaps_sha256", "generated_at", "gap_status"],
+            "required": [
+              "check_id",
+              "business_rule_id",
+              "gaps_sha256",
+              "generated_at",
+              "gap_status"
+            ],
             "properties": {
-              "project": { "type": ["string", "null"] },
-              "check_id": { "type": "string", "minLength": 1 },
-              "business_rule_id": { "type": "string", "minLength": 1 },
-              "gaps_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-              "generated_at": { "type": "string" },
-              "gap_status": { "enum": ["not_met", "partial"] }
+              "project": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "check_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "business_rule_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "gaps_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "generated_at": {
+                "type": "string"
+              },
+              "gap_status": {
+                "enum": [
+                  "not_met",
+                  "partial"
+                ]
+              }
             }
           }
         },
-        "required": ["rule"]
+        "required": [
+          "rule"
+        ]
       }
     },
     {
-      "if": { "properties": { "source": { "const": "requirement" } } },
+      "if": {
+        "properties": {
+          "source": {
+            "const": "requirement"
+          }
+        }
+      },
       "then": {
         "properties": {
-          "id": { "pattern": "^REQ-" },
+          "id": {
+            "pattern": "^REQ-"
+          },
           "origin": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["text_sha256", "created_at"],
+            "required": [
+              "text_sha256",
+              "created_at"
+            ],
             "properties": {
-              "text_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-              "created_at": { "type": "string" }
+              "text_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "created_at": {
+                "type": "string"
+              }
             }
           }
         }
       }
     },
     {
-      "if": { "properties": { "kind": { "enum": ["admin-action", "out-of-scope"] } } },
-      "then": { "properties": { "status": { "const": "not-for-pipeline" } } },
-      "else": { "properties": { "status": { "enum": ["ready", "needs-confirmation"] } } }
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "admin-action",
+              "out-of-scope"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "not-for-pipeline"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "status": {
+            "enum": [
+              "ready",
+              "needs-confirmation"
+            ]
+          }
+        }
+      }
     },
     {
-      "if": { "properties": { "status": { "const": "ready" }, "source": { "const": "requirement" } } },
-      "then": { "properties": { "triage": { "required": ["basis", "reason", "confirmed_at"] } } }
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ready"
+          },
+          "source": {
+            "const": "requirement"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "triage": {
+            "required": [
+              "basis",
+              "reason",
+              "confirmed_at"
+            ]
+          }
+        }
+      }
     }
   ]
 }

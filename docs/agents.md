@@ -47,7 +47,9 @@ not have them either, the run stops: the task does not match the org.
 
 `tasks/<id>.plan.json` ([schema](../contracts/plan.schema.json)) lists every
 file, the agent that writes it, and how each acceptance criterion is verified
-(an Apex or Jest test; the last criterion by re-running Org Assessment).
+(an Apex or Jest test; a gap task's closed-loop criterion — "Org Assessment
+check X reports met" — by re-running Org Assessment). Written requirements
+have no closed loop: every criterion of theirs needs a test.
 
 ## Keeping the run in its lane
 

@@ -76,6 +76,7 @@ def repo(tmp_path: Path) -> Path:
         "criteria": [{"criterion": i, "proven": True, "note": "proven by its test"} for i in (1, 2, 3, 4)],
         "findings": [{"severity": "minor", "file": TEST, "owner": "dev-tests", "message": "Add a System.runAs case."}],
     }]}
+    task["triage"]["content_sha256"] = g2t.content_sha256(task)
     write(tmp_path, "tasks/REQ-account-rating.json", g2t.dumps(task))
     write(tmp_path, "tasks/REQ-account-rating.plan.json", json.dumps(plan))
     write(tmp_path, "tasks/REQ-account-rating.review.json", json.dumps(review))

@@ -30,6 +30,10 @@ and the rules pass *now* (an old approval does not cover new code).
 | `TST-NO-BULK` | warning | no 200-record case in a test class |
 | `MAP-TEST` | blocker | (`--task`) a test method the plan names does not exist |
 
+A task can carry `exceptions` a person accepted (`APX-USER-MODE` or
+`APX-SHARING`, one class, with a reason — see [tasks.md](tasks.md)). In
+`--task` mode those findings are reported as `accepted`, not `blocker`.
+
 ```bash
 python scripts/review_rules.py --task GAP-BR-07.2
 python scripts/review_rules.py force-app/main/default/classes/MyClass.cls --json

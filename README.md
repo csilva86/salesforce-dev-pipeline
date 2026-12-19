@@ -7,10 +7,12 @@ requirement), plans the change, writes Apex / LWC / metadata with tests, has a
 read-only reviewer check it, validates it **check-only** against a Developer
 org and opens a pull request. A human reviews, merges and deploys.
 
-> Status: **M4 — Validation and pull request.** `/develop` takes a ready task
-> through a planner, four developer subagents, an independent read-only
-> reviewer and a check-only validation in the dev org, and opens a pull
-> request with the evidence once you say yes. You merge and deploy.
+> Status: **M5 — Closed loop.** `/develop` takes a ready task through a
+> planner, four developer subagents, an independent read-only reviewer and a
+> check-only validation in the dev org, and opens a pull request with the
+> evidence once you say yes. You merge and deploy; `close_loop.py` records the
+> Org Assessment check coming back **met**. First real run: PR #7 (Account
+> rating, 11 criteria, 100 % coverage).
 
 ## Guardrails first
 
@@ -106,8 +108,8 @@ CI never authenticates to an org.
 | M1 | Task contract and triage (`gaps.json` → `tasks/*.json`) |
 | M2 | Planner and developer subagents (local code only) |
 | M3 | Read-only reviewer — Gate 2: rejects planted bad code (reviewer eval: 4/4) |
-| **M4** | Check-only validation in the dev org and PR via `gh` |
-| M5 | Closed loop with a real gap, re-checked by Org Assessment |
+| M4 | Check-only validation in the dev org and PR via `gh` (first real run: PR #7) |
+| **M5** | Closed loop with a real gap, re-checked by Org Assessment ([docs](docs/closed-loop.md)) |
 | M6 | Showcase |
 
 ## License
