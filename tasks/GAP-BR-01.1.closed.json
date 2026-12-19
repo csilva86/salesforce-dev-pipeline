@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "GAP-BR-01.1",
+  "check_id": "BR-01.1",
+  "project": "demo-pipeline-loop",
+  "assessed_at": "2026-12-18T22:53:04-03:00",
+  "results_sha256": "96222e61e150dc33aa477fe694afa57eb11c0ade8b38fc950e8b02a4e4014d54",
+  "status": "closed",
+  "summary": "1 of 1 grant read, edit on Account.",
+  "reason": null,
+  "recorded_at": "2026-12-19T01:55:18+00:00"
+}
