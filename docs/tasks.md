@@ -41,6 +41,11 @@ verifiable acceptance criteria:
 python scripts/gaps_to_tasks.py from-requirement requirement.json
 ```
 
+An optional `"target_org": "agentforce-dev"` makes the run retrieve from and
+validate in that org instead of `pipeline-dev`. It must be listed in
+`extraOrgAliases`, and it is part of the fingerprint: changing it after
+`confirm` needs `reopen` and `confirm` again.
+
 The task (`REQ-<id>`) always starts as `needs-confirmation`.
 
 ## Triage

@@ -160,7 +160,7 @@ def test_every_skill_command_passes_the_guard(tmp_path: Path) -> None:
     cmds = skill_commands()
     assert len(cmds) >= 10
     for cmd in cmds:
-        concrete = (cmd.replace("<TASK_ID>", "GAP-BR-07.2").replace("<path>", "../gaps.json")
+        concrete = (cmd.replace("<TASK_ID>", "GAP-BR-07.2").replace("<ORG>", "pipeline-dev").replace("<path>", "../gaps.json")
                     .replace("<Type:Name list>", "CustomField:Opportunity.Loss_Reason__c")
                     .replace("<title>", "[pipeline] GAP-BR-07.2: Loss reason values"))
         concrete = re.sub(r"<[^>]+>", "x", concrete)

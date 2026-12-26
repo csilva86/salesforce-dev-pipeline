@@ -8,7 +8,7 @@ Steps:
   1. `check_scope.py <TASK_ID> --reviewed` must pass (scope, plan, approving review).
   2. Runs `sf project deploy validate` with the plan's files only,
      `--test-level RunSpecifiedTests --tests <the plan's test classes>` (RunLocalTests when
-     the plan has none) and `--target-org` = devOrgAlias. Every `sf` command is checked by
+     the plan has none) and `--target-org` = the task's target_org (default devOrgAlias). Every `sf` command is checked by
      the guard hook's own function before it runs, so this script cannot do anything the
      hook would block.
   3. On failure, `sf project deploy validate --json` reports only the job id; the details
@@ -64,7 +64,16 @@ def as_bool(value) -> bool:
 
 def load_config(root: Path) -> dict:
     cfg = json.loads((root / "pipeline.config.json").read_text(encoding="utf-8"))
-    return {"alias": cfg["devOrgAlias"], "floor": int(cfg.get("minCoveragePerClass", 85))}
+    aliases = [cfg["devOrgAlias"], *[a for a in cfg.get("extraOrgAliases", []) if a != cfg["devOrgAlias"]]]
+    return {"alias": cfg["devOrgAlias"], "aliases": aliases, "floor": int(cfg.get("minCoveragePerClass", 85))}
+
+
+def target_alias(task: dict, cfg: dict) -> str:
+    """The task's target_org, or devOrgAlias when the task names none."""
+    alias = task.get("target_org") or cfg["alias"]
+    if alias not in cfg["aliases"]:
+        raise ValidationError(f"target_org {alias!r} is not a pipeline org ({', '.join(cfg['aliases'])})")
+    return alias
 
 
 def load_guard():
@@ -231,7 +240,9 @@ def validate(root: Path, task_id: str, from_json: Path | None = None, base: str 
         raise ValidationError("check_scope --reviewed failed:\n  " + "\n  ".join(problems))
     plan = json.loads((root / "tasks" / f"{task_id}.plan.json").read_text(encoding="utf-8"))
     cfg = load_config(root)
-    command = validate_command(plan, cfg["alias"])
+    task = json.loads((root / "tasks" / f"{task_id}.json").read_text(encoding="utf-8"))
+    alias = target_alias(task, cfg)
+    command = validate_command(plan, alias)
     guarded(command, root)
 
     if from_json:
@@ -244,7 +255,7 @@ def validate(root: Path, task_id: str, from_json: Path | None = None, base: str 
             raise ValidationError(f"validation failed before it started: {envelope.get('message', envelope)}")
         if from_json:
             raise ValidationError(f"the saved output has no details; run `sf project deploy report --job-id {job}`")
-        report = run_sf(report_command(job, cfg["alias"]), root)
+        report = run_sf(report_command(job, alias), root)
         result, _ = deploy_status(report)
         if result is None:
             raise ValidationError(f"no details for job {job}: {report.get('message', report)}")
@@ -256,7 +267,7 @@ def validate(root: Path, task_id: str, from_json: Path | None = None, base: str 
         "schema_version": 1,
         "task_id": task_id,
         "validated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-        "target_org": cfg["alias"],
+        "target_org": alias,
         "command": " ".join(_quote(a) for a in command),
         **summary,
     }

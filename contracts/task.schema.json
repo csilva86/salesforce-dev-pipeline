@@ -73,6 +73,11 @@
         "out-of-scope"
       ]
     },
+    "target_org": {
+      "description": "Alias of the org the run retrieves from and validates in. Must be devOrgAlias or one of extraOrgAliases in pipeline.config.json. Absent: devOrgAlias.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,80}$"
+    },
     "status": {
       "description": "ready: agents may start. needs-confirmation: a person confirms (or corrects) the task first. not-for-pipeline: admin action or out of scope, reported only.",
       "enum": [

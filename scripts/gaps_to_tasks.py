@@ -82,6 +82,10 @@ def content_sha256(task: dict) -> str:
     """Fingerprint of what a person agreed to. A ready task whose content no longer matches
     was changed after confirmation; check_scope.py refuses to run it."""
     content = {k: task.get(k) for k in CONTENT_FIELDS}
+    if task.get("target_org") is not None:
+        # Part of what was agreed, but only when set, so tasks confirmed before the
+        # field existed keep their fingerprint.
+        content["target_org"] = task["target_org"]
     return _sha256(json.dumps(content, sort_keys=True, ensure_ascii=False).encode("utf-8"))
 
 
@@ -383,6 +387,8 @@ def task_from_requirement(req: dict, text_bytes: bytes) -> dict:
     }
     if req.get("exceptions"):
         task["exceptions"] = list(req["exceptions"])
+    if req.get("target_org"):
+        task["target_org"] = str(req["target_org"])
     return task
 
 

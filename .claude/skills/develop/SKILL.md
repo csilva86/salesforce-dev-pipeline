@@ -77,14 +77,18 @@ sign-in), then continue.
 
 Delegate to the **planner** subagent: "Plan task `<TASK_ID>`."
 
+The task's org is its `target_org` field, or `pipeline-dev` when the task has
+none (`<ORG>` below). It must be `devOrgAlias` or one of `extraOrgAliases` in
+`pipeline.config.json`; the hook blocks any other.
+
 If the planner answers `RETRIEVE: <Type:Name>, ...`, bring that metadata from
-the dev org and call the planner again (at most twice):
+the task's org and call the planner again (at most twice):
 
 ```bash
-sf project retrieve start --metadata <Type:Name list> --target-org pipeline-dev
+sf project retrieve start --metadata <Type:Name list> --target-org <ORG>
 ```
 
-If the retrieve finds nothing, the metadata does not exist in `pipeline-dev`:
+If the retrieve finds nothing, the metadata does not exist in `<ORG>`:
 **stop** and explain; the task does not match the org.
 
 Then:
@@ -148,15 +152,15 @@ file in round 1).
 python scripts/check_scope.py <TASK_ID> --reviewed
 ```
 
-## 9. Check-only validation in `pipeline-dev`
+## 9. Check-only validation in the task's org
 
 ```bash
 python scripts/validate_run.py <TASK_ID>
 ```
 
-It deploys nothing: `sf project deploy validate` with the plan's files, the
-plan's test classes and the coverage floor from `pipeline.config.json`, and it
-writes `tasks/<TASK_ID>.validation.json`.
+It deploys nothing: `sf project deploy validate` in `<ORG>` with the plan's
+files, the plan's test classes and the coverage floor from
+`pipeline.config.json`, and it writes `tasks/<TASK_ID>.validation.json`.
 
 - exit 0, `passed` → go to 10.
 - exit 1, `failed` → send each problem to the owner of the file (test
@@ -164,7 +168,7 @@ writes `tasks/<TASK_ID>.validation.json`.
   wrong; component errors: the file's owner), then steps 6, 7 and 8 again — a
   changed run needs a new review round. Same `reviewRounds` limit; then stop.
 - exit 2 → report the error and stop. If the org is not authenticated, the
-  human runs `! sf org login web --alias pipeline-dev`; you never log in.
+  human runs `! sf org login web --alias <ORG>`; you never log in.
 
 ## 10. Pull request (only after the human says yes)
 

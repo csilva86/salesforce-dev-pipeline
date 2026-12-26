@@ -284,3 +284,26 @@ def test_pr_body_refuses_without_validation(repo: Path) -> None:
 def test_org_assessment_tasks_close_the_loop() -> None:
     task = {"id": "GAP-BR-07.2", "title": "x" * 200}
     assert len(pr_body.title(task)) == 120
+
+
+def test_task_target_org_is_where_it_validates(repo: Path, fake_sf) -> None:
+    """M7: a task with target_org validates in that org, if the config lists it."""
+    git(repo, "stash", "-u", "-q")
+    git(repo, "switch", "-q", "main")
+    write(repo, "pipeline.config.json", '{"devOrgAlias": "pipeline-dev", "extraOrgAliases": ["agentforce-dev"], '
+                                        '"minCoveragePerClass": 85, "reviewRounds": 2}')
+    git(repo, "commit", "-q", "-am", "second org")
+    git(repo, "switch", "-q", "pipeline/REQ-account-rating")
+    git(repo, "merge", "-q", "main")
+    git(repo, "stash", "pop", "-q")
+    path = repo / "tasks" / "REQ-account-rating.json"
+    task = json.loads(path.read_text(encoding="utf-8"))
+    task["target_org"] = "agentforce-dev"
+    task["triage"]["content_sha256"] = g2t.content_sha256(task)
+    path.write_text(g2t.dumps(task), encoding="utf-8")
+    calls, responses = fake_sf
+    responses.append(success())
+    record = vr.validate(repo, "REQ-account-rating", base="main")
+    assert record["target_org"] == "agentforce-dev"
+    (cmd,) = calls
+    assert cmd[cmd.index("--target-org") + 1] == "agentforce-dev"
