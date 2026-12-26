@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-agent-account-search",
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "approve",
+      "summary": "The logic matches the business rule and the plan: one static user-mode query, literal contains-match, 5 results per request and explicit messages. Each of the nine criteria has a specific test that would fail if the behaviour were wrong. This is from reading the code only: nothing was compiled or run. Validation in agentforce-dev must still confirm the plan's risks: the Account default is Private, the 'Standard User' profile and a license are available, and the ApexClass Body is readable during check-only. Four minor suggestions, none blocking.",
+      "rules_blockers": 0,
+      "criteria": [
+        {"criterion": 1, "proven": true, "note": "returnsMatchesOrderedWithAllFields asserts exact names in order from mixed-case data inserted out of order, the Id of the first result, and Industry, AnnualRevenue, Rating and Owner.Name on all three. The data also fits AccountTrigger's rating rule."},
+        {"criterion": 2, "proven": true, "note": "returnsFiveAndSaysThereAreMore asserts the first 5 of 6 matches, the flag and the message; exactlyFiveMatchesAreComplete covers the boundary."},
+        {"criterion": 3, "proven": true, "note": "noMatchReturnsMessage asserts an empty list, a false flag and the 'No account was found' message."},
+        {"criterion": 4, "proven": true, "note": "blankOrShortTextRunsNoQuery covers a null request, null, empty, blank, 1 character and padded 1 character, with zero queries and the message; twoCharactersAfterTrimmingAreEnough covers the boundary."},
+        {"criterion": 5, "proven": true, "note": "wildcardsAreMatchedLiterally uses decoy names for % and _, also covers the backslash, and asserts that '%%' and '__' read zero query rows, so the LIKE escaping itself is proven."},
+        {"criterion": 6, "proven": true, "note": "standardUserDoesNotSeePrivateAccounts asserts the Private default first, then that the user gets only the owned account while an administrator gets both. It fails, by design, if the org default is not Private."},
+        {"criterion": 7, "proven": true, "note": "queryIsStaticAndInUserMode checks the source for one static query, WITH USER_MODE, a bind in LIKE, no literals and no dynamic SOQL or SOSL, and runs a quote-injection text. It depends on the class Body being readable during validation."},
+        {"criterion": 8, "proven": true, "note": "bulkRequestsUseOneQuery sends 200 distinct texts, asserts exactly 1 query and 200 responses, and checks the exact account names of each response."},
+        {"criterion": 9, "proven": true, "note": "invocableAnnotationsAreDescribed requires a non-blank label and description on every annotation, with exact counts (1 method, 4 variables), so it cannot pass on zero matches. Same Body dependency as criterion 7."}
+      ],
+      "findings": [
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AgentAccountSearch.cls",
+          "line": 129,
+          "criterion": 8,
+          "owner": "dev-apex",
+          "message": "Each row is compared with every open search. In the worst case (one very broad text plus 199 narrow ones, up to the 10,000-row cap) this is about 2 million comparisons and could use a large part of the 10 s CPU limit. This was not measured. Typical agent calls and the tested bulk case are far below it.",
+          "fix": "Consider a lower maxQueryRows, or stop reading and report 'too broad' when CPU time nears its limit."
+        },
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AgentAccountSearch.cls",
+          "line": 97,
+          "criterion": 8,
+          "owner": "planner",
+          "message": "Requests share one row cap, so a very broad text can leave a narrow request in the same transaction with missing matches. The plan accepts this and the response says the search was too broad, so it is not silent, but the person approving the PR should know.",
+          "fix": "Keep this trade-off visible in the pull request text (it is already in the plan's risks)."
+        },
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AgentAccountSearchTest.cls",
+          "line": 280,
+          "criterion": 8,
+          "owner": "dev-tests",
+          "message": "No test mixes valid, too-short and repeated texts in one call. The code handles this correctly (responses are looked up by normalized text), but a regression in response order or in the sharing of equal texts would not be caught.",
+          "fix": "Add a test with requests such as 'Acme', 'a', ' ACME ', null and 'Overflow', asserting each response by position."
+        },
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AgentAccountSearchTest.cls",
+          "line": 58,
+          "criterion": 1,
+          "owner": "dev-tests",
+          "message": "The Id is asserted only for the first of the three accounts.",
+          "fix": "Compare the Ids of all three results with the inserted accounts."
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "verdict": "approve",
+      "summary": "The test edits did not weaken any proof, and two of them close round 1 gaps (all three Ids compared; mixed requests checked by position). The setup now inserts 42 accounts and the sharing test 1 more, below the 50 future calls per transaction. Each of the nine criteria has a specific test that would fail if the behaviour were wrong. This is from reading the code only: no test has yet passed in agentforce-dev, and the validation file is from the failed attempt. The next validation must still confirm that the Account default is Private, that the 'Standard User' profile and a license are available, that the ApexClass Body is readable, and that the org's own Account trigger and its future calls do not change the test data or fail in the tests. The files are untracked, so I could not confirm by diff that AgentAccountSearch.cls is unchanged; I reviewed it in full again.",
+      "rules_blockers": 0,
+      "criteria": [
+        {"criterion": 1, "proven": true, "note": "returnsMatchesOrderedWithAllFields asserts the exact names in order from mixed-case data inserted out of order, and Id, Industry, AnnualRevenue, Rating and Owner.Name on all three accounts. Stronger than round 1, which checked one Id."},
+        {"criterion": 2, "proven": true, "note": "returnsFiveAndSaysThereAreMore asserts the first 5 of 6 matches, the flag and the message; exactlyFiveMatchesAreComplete covers the boundary."},
+        {"criterion": 3, "proven": true, "note": "noMatchReturnsMessage asserts an empty list, a false flag and the 'No account was found' message."},
+        {"criterion": 4, "proven": true, "note": "blankOrShortTextRunsNoQuery covers a null request, null, empty, blank, 1 character and padded 1 character, with zero queries and the message; twoCharactersAfterTrimmingAreEnough covers the boundary."},
+        {"criterion": 5, "proven": true, "note": "wildcardsAreMatchedLiterally uses decoy names for %, _ and backslash, and asserts that '%%' and '__' read zero query rows, so the LIKE escaping itself is proven."},
+        {"criterion": 6, "proven": true, "note": "standardUserDoesNotSeePrivateAccounts asserts the Private default first, then that the user gets only the owned account while an administrator gets both. It fails, by design, if the org default is not Private."},
+        {"criterion": 7, "proven": true, "note": "queryIsStaticAndInUserMode checks the source for one static query, WITH USER_MODE, a bind in LIKE, no literals and no dynamic SOQL or SOSL, and runs a quote-injection text. It depends on the class Body being readable during validation."},
+        {"criterion": 8, "proven": true, "note": "bulkRequestsUseOneQuery sends 200 texts asserted to be distinct, and asserts 1 query, 200 responses and the exact names of each. I checked the name generator by hand: requests 0-179 match one account and 180-199 match two, with no accidental matches. Using 20 accounts does not weaken this, since the criterion is about 200 requests."},
+        {"criterion": 9, "proven": true, "note": "invocableAnnotationsAreDescribed requires a non-blank label and description on every annotation, with exact counts (1 method, 4 variables), so it cannot pass on zero matches. Same Body dependency as criterion 7."}
+      ],
+      "findings": [
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AgentAccountSearch.cls",
+          "line": 129,
+          "criterion": 8,
+          "owner": "dev-apex",
+          "message": "Carried over from round 1. Each row is compared with every open search. One very broad text plus 199 narrow ones, up to the 10,000-row cap, is about 2 million comparisons and could use a large part of the 10 s CPU limit. This was not measured; the bulk test reads only 20 rows, so it does not exercise this case. Typical agent calls are far below it.",
+          "fix": "Consider a lower maxQueryRows, or stop reading and report 'too broad' when CPU time nears its limit."
+        },
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AgentAccountSearch.cls",
+          "line": 97,
+          "criterion": 8,
+          "owner": "planner",
+          "message": "Carried over from round 1. Requests share one row cap, so a very broad text can leave a narrow request in the same transaction with missing matches. The plan accepts this and the response says the search was too broad, but the person approving the PR should know.",
+          "fix": "Keep this trade-off visible in the pull request text (it is already in the plan's risks)."
+        }
+      ]
+    }
+  ]
+}

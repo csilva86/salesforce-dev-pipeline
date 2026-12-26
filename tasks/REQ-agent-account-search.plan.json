@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-agent-account-search",
+  "summary": "Add the invocable Apex action AgentAccountSearch so the Agentforce account assistant can find up to 5 accounts by name, seeing only what the running user can see.",
+  "approach": "One new class, `public with sharing class AgentAccountSearch`, with `@InvocableMethod public static List<Response> search(List<Request> requests)`. Inner classes: Request { String searchText } and Response { List<Account> accounts (never null); Boolean hasMoreMatches; String message }, all @InvocableVariable. The method and every variable have a literal label and description; the method description says when the agent should use the action.\n\nFlow: (1) Trim each text; null requests and texts under 2 characters get an empty list and a message asking for at least 2 characters. (2) Build a Set<String> of patterns from the valid texts: escape backslash first, then % and _, with a backslash, and wrap in %. (3) If the set is empty, run no query. (4) Otherwise run one static SOQL for loop: SELECT Id, Name, Industry, AnnualRevenue, Rating, Owner.Name FROM Account WHERE Name LIKE :patterns WITH USER_MODE ORDER BY Name, Id LIMIT :rowLimit. (5) Assign each row, in order, to every request whose trimmed text is contained in Name (containsIgnoreCase, literal). Keep 5 per request; a sixth match only sets hasMoreMatches. Stop reading when every valid request has a sixth match. (6) Return responses in request order, one per request.\n\nRow limit: a global limit of 6 or 6 x requests is wrong, because a broad text could use up the rows of a narrow one. rowLimit is the smaller of a constant (10000) and the query rows left in the transaction. If the cap is reached, requests that do not yet have a sixth match must not claim 'no account was found' or a complete list: their message says the search was too broad to complete and asks for a more specific name. Expose the cap as a @TestVisible private static variable so a test can lower it.\n\nMessages: no match says no account was found; matches list each account name with its owner name, so the owner reaches the agent even if the relationship field is not rendered from the record; more than 5 matches says there are more and suggests refining the text.\n\nTests: do not assume AccountTrigger exists in agentforce-dev; use values valid with or without it (for example AnnualRevenue 5000000 with Rating Hot). Insert accounts with DuplicateRuleHeader.allowSave = true, and use distinctive name prefixes. Criteria 7 and 9 read the class source (SELECT Body FROM ApexClass WHERE Name = 'AgentAccountSearch' AND NamespacePrefix = null) because Apex has no describe for invocable annotations. Criterion 9 checks every annotation for non-empty label and description and checks the annotation counts, so it cannot pass on zero matches.\n\nRejected: SOSL (word match, not contains); one query per request (breaks bulk); Database.queryWithBinds (static SOQL is enough); a separate top-level result class (List<Account> is a supported invocable type and needs no extra files). A user without object or field access gets the user-mode QueryException, which is not swallowed: hiding it as 'no account found' would mislead.",
+  "files": [
+    {
+      "path": "force-app/main/default/classes/AgentAccountSearch.cls",
+      "agent": "dev-apex",
+      "action": "create",
+      "purpose": "Invocable action: bulk account search by name in user mode, at most 5 results per request, with agent-facing labels, descriptions and messages."
+    },
+    {
+      "path": "force-app/main/default/classes/AgentAccountSearchTest.cls",
+      "agent": "dev-tests",
+      "action": "create",
+      "purpose": "Prove the nine criteria, plus the edges: exactly 5 matches, null request, backslash in the text, quote injection text and the row cap message."
+    }
+  ],
+  "verification": [
+    {
+      "criterion": 1,
+      "verified_by": "apex-test",
+      "reference": "AgentAccountSearchTest.returnsMatchesOrderedWithAllFields"
+    },
+    {
+      "criterion": 2,
+      "verified_by": "apex-test",
+      "reference": "AgentAccountSearchTest.returnsFiveAndSaysThereAreMore"
+    },
+    {
+      "criterion": 3,
+      "verified_by": "apex-test",
+      "reference": "AgentAccountSearchTest.noMatchReturnsMessage"
+    },
+    {
+      "criterion": 4,
+      "verified_by": "apex-test",
+      "reference": "AgentAccountSearchTest.blankOrShortTextRunsNoQuery"
+    },
+    {
+      "criterion": 5,
+      "verified_by": "apex-test",
+      "reference": "AgentAccountSearchTest.wildcardsAreMatchedLiterally"
+    },
+    {
+      "criterion": 6,
+      "verified_by": "apex-test",
+      "reference": "AgentAccountSearchTest.standardUserDoesNotSeePrivateAccounts"
+    },
+    {
+      "criterion": 7,
+      "verified_by": "apex-test",
+      "reference": "AgentAccountSearchTest.queryIsStaticAndInUserMode"
+    },
+    {
+      "criterion": 8,
+      "verified_by": "apex-test",
+      "reference": "AgentAccountSearchTest.bulkRequestsUseOneQuery"
+    },
+    {
+      "criterion": 9,
+      "verified_by": "apex-test",
+      "reference": "AgentAccountSearchTest.invocableAnnotationsAreDescribed"
+    }
+  ],
+  "test_classes": [
+    "AgentAccountSearchTest"
+  ],
+  "risks": [
+    "Criterion 6 needs the Account org-wide default to be Private in agentforce-dev, which was not checked. The test must assert Organization.DefaultAccountAccess = 'None' first, with a clear message, and never skip silently. If the org is Public, validation fails until a person changes the sharing default or the criterion; the pipeline does not change it.",
+    "The sharing test creates a user with the 'Standard User' profile: it needs a free Salesforce license, an English profile name, and read access to the Account fields in agentforce-dev.",
+    "The agent's running user needs access to the AgentAccountSearch class, and read access to Account and the returned fields. The task does not ask for a permission set, so a person grants this after deploy; missing object or field access makes the action fail with an error.",
+    "Contains-match cannot use the Name index, so very large orgs may be slow. Very broad texts in a bulk call can reach the 10000-row cap; affected responses say the search was too broad.",
+    "Whether the test can read the class Body during a check-only deployment was not verified in the org; if it cannot, criteria 7 and 9 need another proof."
+  ]
+}
