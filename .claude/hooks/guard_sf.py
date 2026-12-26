@@ -8,8 +8,9 @@ on stderr is shown to the agent as the reason.
 The hook fails closed: anything it cannot parse or does not recognise is
 blocked. It enforces the pipeline guardrails:
 
-  G1  Only the dev org. Every `sf` command that touches an org must name
-      `--target-org`/`-o` equal to `devOrgAlias` in pipeline.config.json.
+  G1  Only the pipeline orgs. Every `sf` command that touches an org must name
+      `--target-org`/`-o` equal to `devOrgAlias` or one of `extraOrgAliases`
+      in pipeline.config.json.
   G2  No real deploy. Only `sf project deploy validate` (check-only, with
       tests) is allowed; `deploy start/quick/resume` are blocked.
   G5  A person approves. Agents cannot run `gaps_to_tasks.py confirm`; git
@@ -196,6 +197,21 @@ def dev_org_alias() -> str:
     return alias
 
 
+def allowed_org_aliases() -> list[str]:
+    """devOrgAlias first, then extraOrgAliases: the only orgs a command may target.
+    Extra orgs get exactly the same command allowlist (reads and check-only validation)."""
+    aliases = [dev_org_alias()]
+    try:
+        extra = json.loads((project_dir() / CONFIG_FILE).read_text(encoding="utf-8")).get("extraOrgAliases", [])
+    except (OSError, ValueError, AttributeError):
+        block(f"G1: cannot read extraOrgAliases from {CONFIG_FILE}.")
+    if not isinstance(extra, list) or not all(
+        isinstance(a, str) and re.fullmatch(r"[A-Za-z0-9_.-]+", a) for a in extra
+    ):
+        block(f"G1: extraOrgAliases in {CONFIG_FILE} must be a list of plain aliases.")
+    return aliases + [a for a in extra if a not in aliases]
+
+
 def strip_redirections(words: list[str]) -> list[str]:
     out, skip = [], False
     for w in words:
@@ -278,11 +294,13 @@ def check_sf(program: str, args: list[str]) -> None:
     targets = flag_values(args, "--target-org", "-o")
     alias = None
     if allowed_org or targets:
-        alias = dev_org_alias()
+        aliases = allowed_org_aliases()
+        alias = aliases[0]
         if not targets:
             block(f"G1: name the org explicitly with `--target-org {alias}` (default orgs are not trusted).")
-        if any(t != alias for t in targets):
-            block(f"G1: only the dev org `{alias}` may be targeted (got: {', '.join(targets)}).")
+        if any(t not in aliases for t in targets):
+            allowed = ", ".join(f"`{a}`" for a in aliases)
+            block(f"G1: only the pipeline orgs {allowed} may be targeted (got: {', '.join(targets)}).")
 
     if path == ("project", "deploy", "validate"):
         levels = flag_values(args, "--test-level", "-l")

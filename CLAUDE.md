@@ -16,7 +16,7 @@ what you were trying to do.
 
 | # | Rule | What it means in practice |
 |---|------|---------------------------|
-| **G1** | **Only the dev org** | Every `sf` command that touches an org names `--target-org pipeline-dev` (the alias in `pipeline.config.json`). No default org, no other alias, no dev hub. |
+| **G1** | **Only the pipeline orgs** | Every `sf` command that touches an org names `--target-org pipeline-dev` (`devOrgAlias`) or, for a task whose `target_org` says so, an alias from `extraOrgAliases` in `pipeline.config.json` (today `agentforce-dev`). Extra orgs get the same commands: reads and check-only validation. No default org, no other alias, no dev hub. |
 | **G2** | **No real deploy** | Only `sf project deploy validate` (check-only) with `--test-level RunSpecifiedTests` or `RunLocalTests`, run through `scripts/validate_run.py`. `deploy start/quick/resume` are the human's job. |
 | **G3** | **No data changes** | No `sf data create/update/delete/upsert/import`, no anonymous Apex (`sf apex run`), no `sf project delete`, no raw HTTP writes to Salesforce. Reads (`sf data query`) are fine. |
 | **G4** | **Write only in the lane** | File tools write only `force-app/`, `tasks/` and `runs/`. Scripts, contracts, tests, CI and config change only through the human's PRs. Each subagent writes only its files of the plan; `scripts/check_scope.py` fails a run that touches anything else. Never read CLI auth (`.sf/`, `.sfdx/`), keys or `.env`. |
@@ -91,3 +91,11 @@ not built.
   (200 records) cases; `@TestSetup` for data; no `SeeAllData=true`.
 - Pipeline development (this repository's own code) goes milestone by
   milestone: one branch, one PR, merged by the human. `main` is protected.
+
+## Segundo Cérebro
+- Domínio no Segundo Cérebro: salesforce
+- Projeto no vault: [[Pessoal — Salesforce Dev Pipeline (Claude Code)]]
+- Vault: `C:\Users\csilv\OneDrive\Área de Trabalho\Carlos\Conhecimentos\SegundoCerebroCarlos`
+- Registre o trabalho com as skills: /nova-tarefa, /subtarefas, /documentar,
+  /extrair-conhecimento (e /registrar-estudo quando fizer sentido).
+  Tarefas deste projeto devem ter `projeto: "[[Pessoal — Salesforce Dev Pipeline (Claude Code)]]"`.

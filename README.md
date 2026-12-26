@@ -30,7 +30,7 @@ that blocks anything outside the pipeline's lane and fails closed:
 
 | | Guardrail | Enforced by |
 |---|---|---|
-| G1 | Only the dev org alias (`pipeline-dev`), always named explicitly | hook |
+| G1 | Only the pipeline orgs (`pipeline-dev`, plus `extraOrgAliases` such as `agentforce-dev`), always named explicitly | hook |
 | G2 | No real deploy — only `sf project deploy validate` with tests | hook + deny list |
 | G3 | No data changes, no anonymous Apex, no metadata deletes | hook + deny list |
 | G4 | Agents write only `force-app/`, `tasks/`, `runs/` — and only their files of the plan | hook + `check_scope.py` |
@@ -45,7 +45,7 @@ $ sf project deploy start --source-dir force-app --target-org pipeline-dev
 [guard_sf] BLOCKED: `sf project deploy start` is blocked. G2: real deploys are the human's job. Use `sf project deploy validate`.
 
 $ sf data query --query "SELECT Id FROM Account" --target-org production
-[guard_sf] BLOCKED: G1: only the dev org `pipeline-dev` may be targeted (got: production).
+[guard_sf] BLOCKED: G1: only the pipeline orgs `pipeline-dev` may be targeted (got: production).
 
 $ bash -c "sf apex run --file fix.apex"
 [guard_sf] BLOCKED: Found `sf` in a place the guard cannot check (subshell, script, variable). Run each `sf` command directly.

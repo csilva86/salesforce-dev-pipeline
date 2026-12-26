@@ -51,6 +51,17 @@ sf org login web --alias pipeline-dev
 Use a **Developer Edition** org (or a scratch/sandbox org you can throw away).
 Never point `pipeline-dev` at production or at a client's org.
 
+Extra orgs in `extraOrgAliases` (today `agentforce-dev`, the org of the
+Agentforce account assistant) are authorised the same way, by you:
+
+```bash
+sf org login web --alias agentforce-dev
+```
+
+A task validates in an extra org only when its `target_org` names it; the
+hook allows the same commands there as in `pipeline-dev` (reads and
+check-only validation, never a real deploy or a data change).
+
 Check it without printing credentials:
 
 ```bash

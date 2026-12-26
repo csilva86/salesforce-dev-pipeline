@@ -1,5 +1,8 @@
 {
   "devOrgAlias": "pipeline-dev",
+  "extraOrgAliases": [
+    "agentforce-dev"
+  ],
   "minCoveragePerClass": 85,
   "reviewRounds": 2
 }
