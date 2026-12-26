@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-account-insert-no-demo-task",
+  "validated_at": "2026-12-26T23:23:00+00:00",
+  "target_org": "agentforce-dev",
+  "command": "sf project deploy validate --source-dir force-app/main/default/classes/AccountTriggerHandler.cls --source-dir force-app/main/default/triggers/AccountTrigger.trigger --source-dir force-app/main/default/classes/AccountTriggerHandlerTest.cls --test-level RunSpecifiedTests --tests AccountTriggerHandlerTest --target-org agentforce-dev --wait 30 --json",
+  "status": "passed",
+  "job_id": "0Afaj00000wMPftCAG",
+  "check_only": true,
+  "deploy_status": "Succeeded",
+  "tests_run": 15,
+  "test_failures": [],
+  "criteria": [
+    {
+      "criterion": 1,
+      "test": "AccountTriggerHandlerTest.insertCreatesNoTask",
+      "result": "passed"
+    },
+    {
+      "criterion": 2,
+      "test": "AccountTriggerHandlerTest.bulkInsertCreatesNoTaskOrFutureCall",
+      "result": "passed"
+    },
+    {
+      "criterion": 3,
+      "test": "AccountTriggerHandlerTest.bulkUpdateCreatesNoTaskOrFutureCall",
+      "result": "passed"
+    },
+    {
+      "criterion": 4,
+      "test": "AccountTriggerHandlerTest.insertAtThresholdIsHot",
+      "result": "passed"
+    },
+    {
+      "criterion": 4,
+      "test": "AccountTriggerHandlerTest.insertAboveThresholdIsHot",
+      "result": "passed"
+    },
+    {
+      "criterion": 4,
+      "test": "AccountTriggerHandlerTest.insertJustBelowThresholdIsCold",
+      "result": "passed"
+    },
+    {
+      "criterion": 4,
+      "test": "AccountTriggerHandlerTest.insertWithCentsBelowThresholdIsCold",
+      "result": "passed"
+    },
+    {
+      "criterion": 4,
+      "test": "AccountTriggerHandlerTest.insertWithoutRevenueIsCold",
+      "result": "passed"
+    },
+    {
+      "criterion": 4,
+      "test": "AccountTriggerHandlerTest.updateToThresholdOrAboveTurnsHot",
+      "result": "passed"
+    },
+    {
+      "criterion": 4,
+      "test": "AccountTriggerHandlerTest.updateBelowThresholdOrClearedTurnsCold",
+      "result": "passed"
+    },
+    {
+      "criterion": 5,
+      "test": "AccountTriggerHandlerTest.manualRatingIsReplacedOnSave",
+      "result": "passed"
+    },
+    {
+      "criterion": 6,
+      "test": "AccountTriggerHandlerTest.bulkInsertSetsRating",
+      "result": "passed"
+    },
+    {
+      "criterion": 6,
+      "test": "AccountTriggerHandlerTest.bulkUpdateCrossingThresholdSetsRating",
+      "result": "passed"
+    },
+    {
+      "criterion": 7,
+      "test": "AccountTriggerHandlerTest.sourceHasNoTaskCreationOrFuture",
+      "result": "passed"
+    },
+    {
+      "criterion": 8,
+      "test": "AccountTriggerHandlerTest.followupActionLeavesOnlyItsTask",
+      "result": "passed"
+    }
+  ],
+  "coverage": [
+    {
+      "name": "AccountTriggerHandler",
+      "percent": 100.0,
+      "floor": 85,
+      "ok": true
+    },
+    {
+      "name": "AccountTrigger",
+      "percent": 100.0,
+      "floor": 85,
+      "ok": true
+    }
+  ],
+  "component_failures": [],
+  "problems": []
+}

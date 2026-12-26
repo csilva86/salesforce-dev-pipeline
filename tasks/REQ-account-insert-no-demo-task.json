@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "id": "REQ-account-insert-no-demo-task",
+  "source": "requirement",
+  "origin": {
+    "text_sha256": "c43f5f90d5093a8a7b6253474f2a931f0d2de9e1cc986a4add27bf1cfc2b04a4",
+    "created_at": "2026-12-26T23:14:58+00:00"
+  },
+  "title": "Stop creating the demo Task when an Account is inserted",
+  "business_rule": "Creating an Account no longer creates the Task 'Task created in a future Method'. That Task is leftover demo code: it has no due date or description and clutters the rep's task list. AccountTriggerHandler loses the Task creation and its @future method, and AccountTrigger does not call FutureTaskCreator. The rating rule of AccountTriggerHandler stays exactly as it is: Rating is Hot when AnnualRevenue is 1,000,000 or more and Cold otherwise, on every insert and update. This replaces the last acceptance criterion of REQ-account-rating-by-revenue (one Task per new Account). TaskTrigger and FutureTaskCreator are not changed, because TaskTrigger still uses FutureTaskCreator.handleTaskCheckboxUpdate. Existing Tasks are not deleted.",
+  "area": "automations",
+  "severity": "low",
+  "kind": "code",
+  "status": "ready",
+  "triage": {
+    "basis": "requirement",
+    "reason": "Found on 2026-12-26: agentforce-dev still runs the original AccountTrigger, which calls FutureTaskCreator.createFutureTask once per inserted Account (more than 50 Accounts in one transaction exceed the future call limit). The repository's AccountTrigger and AccountTriggerHandler are not in that org. Assumptions to confirm: nobody uses these Tasks; deploying this change also turns on the rating rule in the org, so every Account insert or update replaces its Rating with Hot or Cold; FutureTaskCreator.createFutureTask stays in the org as unused code; the existing Tasks with this subject are deleted by a person, if wanted.",
+    "confirmed_at": "2026-12-26T23:16:32+00:00",
+    "content_sha256": "2605e1d2602e5e74d1d5d3794123a6ffaa1e51202c559c56a2caaba55ac3824f"
+  },
+  "acceptance": [
+    "Inserting one Account creates no Task related to it, checked after asynchronous work has finished.",
+    "Inserting 200 Accounts in one operation creates no Task related to them, makes no future call and raises no governor limit error.",
+    "Updating 200 Accounts in one operation creates no Task related to them and makes no future call.",
+    "An Account inserted or updated with AnnualRevenue of 1,000,000 or more is saved with Rating = Hot; with a lower AnnualRevenue, including 999,999.99, or none, it is saved with Rating = Cold.",
+    "A Rating set by hand that contradicts the rule (including Warm) is still replaced by the value from the rule when the Account is saved.",
+    "Inserting 200 Accounts, and updating 200 Accounts so that their revenues cross 1,000,000, saves all of them with the correct Rating and no governor limit error.",
+    "The source of AccountTrigger and AccountTriggerHandler contains no Task creation, no @future method and no reference to FutureTaskCreator.",
+    "Calling AgentCreateFollowupTask with confirmed = true for a newly inserted Account leaves exactly one Task on that Account: the one the action created."
+  ],
+  "evidence": [],
+  "target_org": "agentforce-dev"
+}
