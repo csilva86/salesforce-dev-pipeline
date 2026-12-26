@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Min_Annual_Revenue__c</fullName>
+    <description>Lowest annual revenue of the band, inclusive. The band with the highest minimum at or below the account's revenue applies.</description>
+    <externalId>false</externalId>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <inlineHelpText>The lowest annual revenue that belongs to this band. An account with exactly this revenue is in the band.</inlineHelpText>
+    <label>Minimum Annual Revenue</label>
+    <precision>18</precision>
+    <required>true</required>
+    <scale>2</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

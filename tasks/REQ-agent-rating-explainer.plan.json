@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-agent-rating-explainer",
+  "summary": "Add the Account_Rating_Band__mdt revenue bands and the read-only invocable action AgentRatingExplainer, so the Agentforce assistant can explain an account's Rating.",
+  "approach": "METADATA. Public custom metadata type, all fields required: Rating__c Text(40), Min_Annual_Revenue__c Number(18,2), Sort_Order__c Number(3,0). Records, not protected: Hot (Rating Hot, 1000000, order 1) and Cold (Rating Cold, 0, order 2).\n\nAPEX. `public with sharing class AgentRatingExplainer`, `@InvocableMethod public static List<Response> explain(List<Request> requests)`. Request { Id accountId }. Response { Boolean found; String currentRating; Decimal annualRevenue; String expectedRating; Decimal bandMinimumRevenue; Boolean matchesRule; String explanation }. All 9 invocable annotations have a literal label and description; none states a threshold.\n\nFlow: collect non-null Ids in a Set; if it is not empty and Account is accessible (describe), run one static query: SELECT Id, Rating, AnnualRevenue FROM Account WHERE Id IN :accountIds WITH USER_MODE. Return one response per request, in order, repeated Ids included. Null request, blank Id, unknown Id, unreadable account or no Account object access: found = false, matchesRule and the other values null, explanation says the account was not found or is not accessible. Missing field access still throws: hiding it would mislead.\n\nBands: Account_Rating_Band__mdt.getAll().values(), not SOQL (no query used, no metadata permission needed by the user), held in a @TestVisible private static List so a test can replace them. Choose the highest minimum at or below the revenue; on equal minimums the lower Sort_Order__c wins. Blank revenue, or revenue below every minimum (negative), uses the lowest band. With no bands: found = true, expected values and matchesRule null, and the explanation says no bands are configured.\n\nExplanation: exactly one sentence with the revenue (or that it is blank), the band minimum, the expected Rating and the current Rating (or that it is blank), and whether they match. Amounts use Decimal.format(), without a currency symbol. Do not include the account name (it may contain periods). For negative revenue do not claim it reaches the minimum. No threshold or 'Hot'/'Cold' literal in the class.\n\nTEST SEAM. The repository's AccountTrigger overwrites Rating, so a saved mismatch is not possible where it is deployed. Put the per-account logic in `@TestVisible private static Response explainAccount(Account acc)`, used by explain(). Criterion 5 passes it in-memory accounts (Warm, blank, Hot/Cold swapped, matching). It also calls explain() for a saved account and asserts that currentRating equals the re-read Rating and matchesRule equals (stored == expected), true with either trigger.\n\nTESTS. At most 45 accounts inserted per transaction, setup included; DuplicateRuleHeader.allowSave = true. Follow the helpers and patterns of AgentAccountSearchTest (standard user, comment-stripped ApexClass.Body). Criteria 2-4 use saved accounts and the real metadata records. Criterion 7 replaces the bands with other ratings and minimums, and checks the source for numeric literals of 3+ digits and for 'Hot'/'Cold'. Criterion 9 checks the source (one static query, USER_MODE, bind, no literals, no dynamic SOQL, no DML) and that Limits.getDmlStatements() does not change. Criterion 10 sends 200 distinct Ids: 40 real, 160 built from the Account key prefix, never a full Id literal. Compare amounts with Decimal.format(), not fixed text.\n\nREJECTED: updating Rating; refactoring AccountTriggerHandler to read the bands; a permission set (not requested).",
+  "files": [
+    {
+      "path": "force-app/main/default/objects/Account_Rating_Band__mdt/Account_Rating_Band__mdt.object-meta.xml",
+      "agent": "dev-metadata",
+      "action": "create",
+      "purpose": "Public custom metadata type that holds the revenue bands."
+    },
+    {
+      "path": "force-app/main/default/objects/Account_Rating_Band__mdt/fields/Rating__c.field-meta.xml",
+      "agent": "dev-metadata",
+      "action": "create",
+      "purpose": "Required Text(40): the Rating expected in the band."
+    },
+    {
+      "path": "force-app/main/default/objects/Account_Rating_Band__mdt/fields/Min_Annual_Revenue__c.field-meta.xml",
+      "agent": "dev-metadata",
+      "action": "create",
+      "purpose": "Required Number(18,2): the lowest annual revenue of the band, inclusive."
+    },
+    {
+      "path": "force-app/main/default/objects/Account_Rating_Band__mdt/fields/Sort_Order__c.field-meta.xml",
+      "agent": "dev-metadata",
+      "action": "create",
+      "purpose": "Required Number(3,0): display order, and tie-breaker for bands with the same minimum."
+    },
+    {
+      "path": "force-app/main/default/customMetadata/Account_Rating_Band.Hot.md-meta.xml",
+      "agent": "dev-metadata",
+      "action": "create",
+      "purpose": "Hot band: Rating Hot, minimum 1000000, sort order 1."
+    },
+    {
+      "path": "force-app/main/default/customMetadata/Account_Rating_Band.Cold.md-meta.xml",
+      "agent": "dev-metadata",
+      "action": "create",
+      "purpose": "Cold band: Rating Cold, minimum 0, sort order 2."
+    },
+    {
+      "path": "force-app/main/default/classes/AgentRatingExplainer.cls",
+      "agent": "dev-apex",
+      "action": "create",
+      "purpose": "Read-only, bulk-safe invocable action that compares an account's Rating with the one its revenue band expects and explains it in one sentence."
+    },
+    {
+      "path": "force-app/main/default/classes/AgentRatingExplainerTest.cls",
+      "agent": "dev-tests",
+      "action": "create",
+      "purpose": "Prove the eleven criteria, plus null request, blank and repeated Ids, no Account object access, negative revenue, equal minimums and no bands."
+    }
+  ],
+  "verification": [
+    {
+      "criterion": 1,
+      "verified_by": "apex-test",
+      "reference": "AgentRatingExplainerTest.bandTypeAndRecordsExist"
+    },
+    {
+      "criterion": 2,
+      "verified_by": "apex-test",
+      "reference": "AgentRatingExplainerTest.revenueAtThresholdExpectsHot"
+    },
+    {
+      "criterion": 3,
+      "verified_by": "apex-test",
+      "reference": "AgentRatingExplainerTest.revenueJustBelowThresholdExpectsCold"
+    },
+    {
+      "criterion": 4,
+      "verified_by": "apex-test",
+      "reference": "AgentRatingExplainerTest.blankRevenueExpectsColdAndSaysBlank"
+    },
+    {
+      "criterion": 5,
+      "verified_by": "apex-test",
+      "reference": "AgentRatingExplainerTest.matchesRuleComparesCurrentAndExpected"
+    },
+    {
+      "criterion": 6,
+      "verified_by": "apex-test",
+      "reference": "AgentRatingExplainerTest.explanationIsOneCompleteSentence"
+    },
+    {
+      "criterion": 7,
+      "verified_by": "apex-test",
+      "reference": "AgentRatingExplainerTest.thresholdsComeFromMetadata"
+    },
+    {
+      "criterion": 8,
+      "verified_by": "apex-test",
+      "reference": "AgentRatingExplainerTest.unreadableOrUnknownAccountIsNotFound"
+    },
+    {
+      "criterion": 9,
+      "verified_by": "apex-test",
+      "reference": "AgentRatingExplainerTest.queryIsInUserModeAndNoDmlRuns"
+    },
+    {
+      "criterion": 10,
+      "verified_by": "apex-test",
+      "reference": "AgentRatingExplainerTest.bulkRequestsUseOneQuery"
+    },
+    {
+      "criterion": 11,
+      "verified_by": "apex-test",
+      "reference": "AgentRatingExplainerTest.invocableAnnotationsAreDescribed"
+    }
+  ],
+  "test_classes": [
+    "AgentRatingExplainerTest"
+  ],
+  "risks": [
+    "Where the repository's AccountTrigger is deployed it overwrites Rating, so blank, Warm or mismatched Ratings cannot be saved. Criterion 5 proves them on in-memory accounts through a @TestVisible method; the end-to-end check only asserts consistency with the stored Rating.",
+    "AccountTriggerHandler keeps its own hardcoded 1,000,000 threshold. If someone changes the bands in Custom Metadata, the trigger and this explanation will disagree until the trigger also reads the bands. That change is outside this task.",
+    "The tests assert the two records and their values, so a later change to the bands in the org will make criteria 1 to 4 fail until the tests are updated.",
+    "The org's AccountTrigger makes one future call per inserted account. Test transactions stay at 45 accounts or fewer; criterion 10 is about 200 requests, not 200 saved accounts.",
+    "Criterion 8 needs the Account organization-wide default Private, the 'Standard User' profile and a free Salesforce license, all confirmed today. The extra case without Account access uses the 'Minimum Access - Salesforce' profile, whose existence in agentforce-dev was not checked.",
+    "Not defined by the task and decided here: negative revenue uses the lowest band, sort orders are Hot 1 and Cold 2, and matchesRule is null (not false) when the account is not found or no bands exist.",
+    "The agent's running user needs access to the AgentRatingExplainer class and read access to Account, Rating and AnnualRevenue. The task asks for no permission set, so a person grants it after deploy; without access to one of the fields the action fails with an error."
+  ]
+}

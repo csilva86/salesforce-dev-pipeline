@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Revenue bands that define the expected Account Rating. An account belongs to the band with the highest minimum annual revenue at or below its own revenue; blank revenue means the lowest band. Read by the AgentRatingExplainer action.</description>
+    <label>Account Rating Band</label>
+    <pluralLabel>Account Rating Bands</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>

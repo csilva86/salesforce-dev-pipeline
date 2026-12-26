@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-agent-rating-explainer",
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "approve",
+      "summary": "Static review only, nothing compiled or run. The logic follows the business rule: inclusive minimum, blank revenue uses the lowest band, one USER_MODE query with a bind variable, no DML, thresholds read from Custom Metadata. Metadata values match the task, and each criterion has a test that would fail if the behaviour were wrong. Three minor notes, none blocking. The check-only validation still has to confirm that the tests pass in agentforce-dev, including that the 'Minimum Access - Salesforce' profile exists there.",
+      "rules_blockers": 0,
+      "criteria": [
+        {"criterion": 1, "proven": true, "note": "bandTypeAndRecordsExist checks the three field types, that Hot and Cold are the only records, their Ratings and the minimums 1000000 and 0. The metadata XML has the same values."},
+        {"criterion": 2, "proven": true, "note": "revenueAtThresholdExpectsHot uses a saved account at exactly 1,000,000 and asserts Hot and a band minimum of 1,000,000; using > instead of >= would fail it."},
+        {"criterion": 3, "proven": true, "note": "revenueJustBelowThresholdExpectsCold saves 999,999.99, asserts that the cents are returned, and asserts Cold with a band minimum of 0."},
+        {"criterion": 4, "proven": true, "note": "blankRevenueExpectsColdAndSaysBlank asserts that revenue stays null, that Cold is expected, and that the sentence says the annual revenue is blank."},
+        {"criterion": 5, "proven": true, "note": "matchesRuleComparesCurrentAndExpected covers matching, swapped, Warm and blank Ratings in both bands and asserts that both values are named. Mismatches use in-memory accounts because AccountTrigger overwrites a saved Rating; a saved account is also checked through explain()."},
+        {"criterion": 6, "proven": true, "note": "explanationIsOneCompleteSentence checks for a single sentence with the revenue (or blank), the band minimum and the expected Rating, for a match, a mismatch and blank revenue."},
+        {"criterion": 7, "proven": true, "note": "thresholdsComeFromMetadata replaces the bands and 1,000,000 then expects Silver from 500, so a hardcoded threshold would fail. It also scans the source for numbers of 3+ digits and for Hot/Cold. Criteria 2 to 4 use the real metadata records."},
+        {"criterion": 8, "proven": true, "note": "unreadableOrUnknownAccountIsNotFound runs as a standard user with a private account and an unknown Id, and asserts found = false and the message. An owned account and an administrator serve as controls."},
+        {"criterion": 9, "proven": true, "note": "queryIsInUserModeAndNoDmlRuns checks the source for one static query, WITH USER_MODE, a bind-only filter, no Database/Search calls and no DML statements, and asserts zero DML at run time."},
+        {"criterion": 10, "proven": true, "note": "bulkRequestsUseOneQuery sends 200 distinct Ids (40 saved, 160 nonexistent), and asserts exactly one query, 200 responses and the right result in each position."},
+        {"criterion": 11, "proven": true, "note": "invocableAnnotationsAreDescribed requires a non-blank label and description on the one method and all eight variables, and checks that no invocable annotation was skipped."}
+      ],
+      "findings": [
+        {"severity": "minor", "file": "force-app/main/default/classes/AgentRatingExplainer.cls", "line": 147, "criterion": 5, "owner": "dev-apex",
+         "message": "Apex == on Strings ignores case, so a band configured as 'hot' would match a Rating of 'Hot'. This has no effect with the two records in this task.",
+         "fix": "Optional: if exact case matters, compare with String.equals and handle null."},
+        {"severity": "minor", "file": "force-app/main/default/classes/AgentRatingExplainerTest.cls", "line": 175, "criterion": 7, "owner": "dev-tests",
+         "message": "The source scan finds only literals of 3 or more digits, so a threshold written as 10 * 10 or similar would pass the scan. The replaced-bands asserts in the same test still prove the behaviour.",
+         "fix": "Optional: no change needed; rely on the replaced-bands asserts."},
+        {"severity": "minor", "file": "force-app/main/default/classes/AgentRatingExplainerTest.cls", "line": 224, "owner": "dev-tests",
+         "message": "userWithoutAccountAccessGetsNotFound depends on the 'Minimum Access - Salesforce' profile, and the plan says its existence in agentforce-dev was not checked. If it is missing, the Profile query throws and the test fails. No acceptance criterion depends on this test.",
+         "fix": "Confirm it in the check-only validation; if the profile is missing, use another profile without Account access."}
+      ]
+    }
+  ]
+}
