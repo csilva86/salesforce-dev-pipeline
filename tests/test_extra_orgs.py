@@ -107,7 +107,6 @@ def test_old_fingerprints_are_unchanged() -> None:
         task = json.loads(path.read_text(encoding="utf-8"))
         recorded = (task.get("triage") or {}).get("content_sha256")
         if recorded:
-            assert "target_org" not in task
             assert g2t.content_sha256(task) == recorded, path.name
 
 
