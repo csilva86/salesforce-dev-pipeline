@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-agent-followup-task-access",
+  "validated_at": "2026-12-26T17:48:46+00:00",
+  "target_org": "agentforce-dev",
+  "command": "sf project deploy validate --source-dir force-app/main/default/permissionsets/Account_Assistant_User.permissionset-meta.xml --source-dir force-app/main/default/classes/AccountAssistantUserPermissionTest.cls --test-level RunSpecifiedTests --tests AccountAssistantUserPermissionTest --target-org agentforce-dev --wait 30 --json",
+  "status": "passed",
+  "job_id": "0Afaj00000wLQEDCA4",
+  "check_only": true,
+  "deploy_status": "Succeeded",
+  "tests_run": 7,
+  "test_failures": [],
+  "criteria": [
+    {
+      "criterion": 1,
+      "test": "AccountAssistantUserPermissionTest.grantsAccessToFollowupAction",
+      "result": "passed"
+    },
+    {
+      "criterion": 2,
+      "test": "AccountAssistantUserPermissionTest.grantsEditTasks",
+      "result": "passed"
+    },
+    {
+      "criterion": 3,
+      "test": "AccountAssistantUserPermissionTest.accountAccessIsReadOnly",
+      "result": "passed"
+    },
+    {
+      "criterion": 4,
+      "test": "AccountAssistantUserPermissionTest.keepsRetrievedPermissions",
+      "result": "passed"
+    },
+    {
+      "criterion": 5,
+      "test": "AccountAssistantUserPermissionTest.grantsNoAdministrativePermission",
+      "result": "passed"
+    },
+    {
+      "criterion": 6,
+      "test": "AccountAssistantUserPermissionTest.assignedUserCreatesTask",
+      "result": "passed"
+    },
+    {
+      "criterion": 7,
+      "test": "AccountAssistantUserPermissionTest.unassignedUserCreatesNothing",
+      "result": "passed"
+    }
+  ],
+  "coverage": [],
+  "component_failures": [],
+  "problems": []
+}

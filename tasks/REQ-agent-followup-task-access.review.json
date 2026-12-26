@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-agent-followup-task-access",
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "approve",
+      "summary": "The permission set matches the business rule: per the supplied diff, EditTask is the only addition to the retrieved definition and nothing was removed. Account stays read-only and no administrative permission is granted. Each criterion maps to a test with specific assertions that would fail if the behaviour were wrong. This is a static review: nothing was run in the org, so the plan's open risks (a possible ActivitiesAccess dependency of EditTask, and whether Read on Account is enough to link a Task) remain for the check-only validation.",
+      "rules_blockers": 0,
+      "criteria": [
+        {"criterion": 1, "proven": true, "note": "The file is in force-app with the class access enabled; grantsAccessToFollowupAction checks SetupEntityAccess for the exact ApexClass Id."},
+        {"criterion": 2, "proven": true, "note": "EditTask is enabled in the metadata; grantsEditTasks asserts PermissionsEditTask is true on the permission set."},
+        {"criterion": 3, "proven": true, "note": "accountAccessIsReadOnly asserts Read is true and Create, Edit, Delete, View All and Modify All are each false."},
+        {"criterion": 4, "proven": true, "note": "keepsRetrievedPermissions checks both classes and all 14 field permissions with exact read and edit values, matching the XML. Account Read and the third class are covered by the tests of criteria 3 and 1. The supplied diff shows nothing removed; I did not see the retrieved baseline itself."},
+        {"criterion": 5, "proven": true, "note": "grantsNoAdministrativePermission asserts each of the five named permissions is false; the XML grants only EditTask."},
+        {"criterion": 6, "proven": true, "note": "assignedUserCreatesTask checks that the profile lacks Edit Tasks and that this is the only extra permission set, then asserts success, exactly one Task, OwnerId and WhatId."},
+        {"criterion": 7, "proven": true, "note": "unassignedUserCreatesNothing uses the same profile with no extra permission set and asserts success = false, no taskId, the exact permission message and zero Tasks created. The action checks this permission before account visibility, so account ownership does not affect the result."}
+      ],
+      "findings": [
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AccountAssistantUserPermissionTest.cls",
+          "line": 1,
+          "rule": "TST-NO-BULK",
+          "owner": "dev-tests",
+          "message": "The class has no 200-record case. Not blocking: this task adds only a permission set, with no record-processing logic, no criterion asks for bulk, and AgentCreateFollowupTaskTest.bulkRequestsUseOneQueryAndOneDml already covers 200 requests to the unchanged action.",
+          "fix": "No change needed."
+        }
+      ]
+    }
+  ]
+}
