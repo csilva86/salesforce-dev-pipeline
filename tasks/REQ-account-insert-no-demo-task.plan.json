@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-account-insert-no-demo-task",
+  "summary": "Remove the demo Task creation and its @future method from the Account trigger code, so saving an Account only applies the unchanged rating rule.",
+  "approach": "AccountTriggerHandler: delete TASK_SUBJECT, createTasks and handle. Keep setRating, its three constants and `with sharing` exactly as they are. Update the class comment, and the setRating comment only if it mentions removed code.\n\nAccountTrigger: `trigger AccountTrigger on Account (before insert, before update)` with one unconditional statement, `AccountTriggerHandler.setRating(Trigger.new);`. Once the after insert branch is gone, handle would only route two events to one method and the other five events would do nothing. Rejected: keeping handle, whose newAccountsById parameter would be unused and whose `when else` branch would be dead or uncovered. Only AccountTrigger calls handle. Neither source, comments included, may contain Task creation, @future or FutureTaskCreator.\n\nTarget org: agentforce-dev has the original AccountTrigger, recorded on 2026-12-26 in the agent-account-search run. Its only logic is the FutureTaskCreator.createFutureTask loop, so replacing it loses nothing else. The handler and its test are new in that org. All three files must go together. FutureTaskCreator and TaskTrigger are neither changed nor retrieved.\n\nAccountTriggerHandlerTest:\n- Delete bulkInsertCreatesOneTaskPerAccount and taskFailureDoesNotBlockOthers, which prove the removed behavior. Keep the rating tests and update the class comment.\n- Insert and update Accounts through helpers that set DMLOptions DuplicateRuleHeader.allowSave = true and optAllOrNone = true, as the Agent* tests do, because the target org may have duplicate rules.\n- insertCreatesNoTask: insert one Account between startTest and stopTest; after stopTest assert zero Tasks with that WhatId.\n- bulkInsertCreatesNoTaskOrFutureCall and bulkUpdateCreatesNoTaskOrFutureCall: 200 Accounts in one DML between startTest and stopTest. Assert the Limits.getFutureCalls() difference around the DML, read before stopTest, is 0. After stopTest assert zero Tasks for those Accounts. The update test changes AnnualRevenue on the 200 setup Accounts.\n- updateBelowThresholdOrClearedTurnsCold: add a third Account updated to 999999.99.\n- sourceHasNoTaskCreationOrFuture: read Body from ApexTrigger and ApexClass (NamespacePrefix = NULL), assert exactly one non-blank body each, then assert case-insensitively that neither contains the word Task, @future or FutureTaskCreator.\n- followupActionLeavesOnlyItsTask: insert an Account and call AgentCreateFollowupTask.create with confirmed = true between startTest and stopTest. After stopTest assert success and exactly one Task with that WhatId, whose Id is the returned taskId. Counting after stopTest is essential: it would expose a Task created asynchronously.",
+  "files": [
+    {
+      "path": "force-app/main/default/classes/AccountTriggerHandler.cls",
+      "agent": "dev-apex",
+      "action": "modify",
+      "purpose": "Remove createTasks (@future), TASK_SUBJECT and the handle routing; keep setRating and its constants unchanged; update the class comment."
+    },
+    {
+      "path": "force-app/main/default/triggers/AccountTrigger.trigger",
+      "agent": "dev-apex",
+      "action": "modify",
+      "purpose": "Listen only to before insert and before update, and call AccountTriggerHandler.setRating(Trigger.new) in one statement."
+    },
+    {
+      "path": "force-app/main/default/classes/AccountTriggerHandlerTest.cls",
+      "agent": "dev-tests",
+      "action": "modify",
+      "purpose": "Replace the two Task-creation tests with proofs of no Task and no future call, a source check and the follow-up action check; keep the rating tests and add 999,999.99 on update."
+    }
+  ],
+  "verification": [
+    {"criterion": 1, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertCreatesNoTask"},
+    {"criterion": 2, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.bulkInsertCreatesNoTaskOrFutureCall"},
+    {"criterion": 3, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.bulkUpdateCreatesNoTaskOrFutureCall"},
+    {"criterion": 4, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertAtThresholdIsHot"},
+    {"criterion": 4, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertAboveThresholdIsHot"},
+    {"criterion": 4, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertJustBelowThresholdIsCold"},
+    {"criterion": 4, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertWithCentsBelowThresholdIsCold"},
+    {"criterion": 4, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertWithoutRevenueIsCold"},
+    {"criterion": 4, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.updateToThresholdOrAboveTurnsHot"},
+    {"criterion": 4, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.updateBelowThresholdOrClearedTurnsCold"},
+    {"criterion": 5, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.manualRatingIsReplacedOnSave"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.bulkInsertSetsRating"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.bulkUpdateCrossingThresholdSetsRating"},
+    {"criterion": 7, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.sourceHasNoTaskCreationOrFuture"},
+    {"criterion": 8, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.followupActionLeavesOnlyItsTask"}
+  ],
+  "test_classes": ["AccountTriggerHandlerTest"],
+  "risks": [
+    "Deploying to agentforce-dev also turns on the rating rule there: every Account insert or update replaces its Rating with Hot or Cold. Accounts keep their current Rating until they are next saved.",
+    "Existing Tasks with this subject are not deleted, and FutureTaskCreator.createFutureTask stays in the org as code AccountTrigger no longer calls.",
+    "Any other active automation in agentforce-dev that creates Tasks or makes future calls when an Account is saved would make the new tests fail; that would be a finding outside this plan.",
+    "AccountTriggerHandlerTest now needs AgentCreateFollowupTask in the target org. A later deploy to an org without that class, such as pipeline-dev if it is not there, must include it.",
+    "Comments in the Agent* test classes and AccountAssistantUserPermissionTest still say that AccountTrigger creates Tasks in a future method. They become outdated but the tests do not depend on it, so they are left alone.",
+    "The validation runs only AccountTriggerHandlerTest. The other Account tests in the org were written to work with or without the rating rule, but are not rerun here."
+  ]
+}

@@ -1,6 +1,6 @@
 /**
- * Proves the rating rule and the Task-per-Account creation of AccountTrigger,
- * always through DML and on re-queried records.
+ * Proves the rating rule of AccountTrigger, through DML and on re-queried
+ * records, and that saving an Account creates no Task and makes no future call.
  */
 @IsTest
 private class AccountTriggerHandlerTest {
@@ -8,7 +8,6 @@ private class AccountTriggerHandlerTest {
     private static final Decimal THRESHOLD = 1000000;
     private static final Decimal BELOW_THRESHOLD = 999999;
     private static final Decimal ABOVE_THRESHOLD = 1000001;
-    private static final String TASK_SUBJECT = 'Task created in a future Method';
     private static final String COLD_PREFIX = 'Setup Cold ';
     private static final String HOT_PREFIX = 'Setup Hot ';
 
@@ -20,7 +19,7 @@ private class AccountTriggerHandlerTest {
             accounts.add(new Account(Name = COLD_PREFIX + i, AnnualRevenue = BELOW_THRESHOLD));
             accounts.add(new Account(Name = HOT_PREFIX + i, AnnualRevenue = ABOVE_THRESHOLD));
         }
-        insert accounts;
+        insertAccounts(accounts);
     }
 
     @IsTest
@@ -78,7 +77,7 @@ private class AccountTriggerHandlerTest {
         accounts[1].AnnualRevenue = ABOVE_THRESHOLD;
 
         Test.startTest();
-        update accounts;
+        updateAccounts(accounts);
         Test.stopTest();
 
         Map<Id, Account> saved = reload(accounts);
@@ -88,18 +87,20 @@ private class AccountTriggerHandlerTest {
 
     @IsTest
     static void updateBelowThresholdOrClearedTurnsCold() {
-        List<Account> accounts = setupAccounts(HOT_PREFIX, 2);
+        List<Account> accounts = setupAccounts(HOT_PREFIX, 3);
         assertAllRated('Hot', accounts, 'before the update');
         accounts[0].AnnualRevenue = BELOW_THRESHOLD;
         accounts[1].AnnualRevenue = null;
+        accounts[2].AnnualRevenue = 999999.99;
 
         Test.startTest();
-        update accounts;
+        updateAccounts(accounts);
         Test.stopTest();
 
         Map<Id, Account> saved = reload(accounts);
         Assert.areEqual('Cold', saved.get(accounts[0].Id).Rating, 'Lowering revenue below 1,000,000 must turn Cold');
         Assert.areEqual('Cold', saved.get(accounts[1].Id).Rating, 'Clearing revenue must turn Cold');
+        Assert.areEqual('Cold', saved.get(accounts[2].Id).Rating, 'Lowering revenue to 999,999.99 must turn Cold');
     }
 
     @IsTest
@@ -119,8 +120,8 @@ private class AccountTriggerHandlerTest {
         };
 
         Test.startTest();
-        update toUpdate;
-        insert newAccounts;
+        updateAccounts(toUpdate);
+        insertAccounts(newAccounts);
         Test.stopTest();
 
         assertAllRated('Cold', coldAccounts, 'after Hot and Warm were set by hand on low revenue');
@@ -135,7 +136,7 @@ private class AccountTriggerHandlerTest {
         List<Account> accounts = buildBulkAccounts('Bulk Rating ');
 
         Test.startTest();
-        insert accounts;
+        insertAccounts(accounts);
         Test.stopTest();
 
         Map<Id, Account> saved = reload(accounts);
@@ -163,7 +164,7 @@ private class AccountTriggerHandlerTest {
         Assert.areEqual(BULK_SIZE, toUpdate.size(), 'The update must cover 200 Accounts');
 
         Test.startTest();
-        update toUpdate;
+        updateAccounts(toUpdate);
         Test.stopTest();
 
         assertAllRated('Hot', coldAccounts, 'after revenue rose above the threshold');
@@ -171,41 +172,137 @@ private class AccountTriggerHandlerTest {
     }
 
     @IsTest
-    static void bulkInsertCreatesOneTaskPerAccount() {
-        List<Account> accounts = buildBulkAccounts('Bulk Task ');
+    static void insertCreatesNoTask() {
+        Account acc = new Account(Name = 'No Task', AnnualRevenue = BELOW_THRESHOLD);
 
         Test.startTest();
-        insert accounts;
+        insertAccounts(new List<Account>{ acc });
         Test.stopTest();
 
-        Set<Id> accountIds = new Map<Id, Account>(accounts).keySet();
-        List<Task> tasks = [SELECT WhatId, Subject FROM Task WHERE WhatId IN :accountIds];
-        Set<Id> linkedIds = new Set<Id>();
-        for (Task t : tasks) {
-            linkedIds.add(t.WhatId);
-            Assert.areEqual(TASK_SUBJECT, t.Subject, 'Wrong Subject on the Task of Account ' + t.WhatId);
-        }
-        Assert.areEqual(BULK_SIZE, tasks.size(), '200 Accounts must create exactly 200 Tasks');
-        Assert.areEqual(BULK_SIZE, linkedIds.size(), 'Each Account must have its own Task');
+        // Asynchronous work has finished here, so a Task created by it would be found.
+        Assert.isNotNull(acc.Id, 'The Account must be saved');
+        Assert.areEqual(0, findTasks(new List<Account>{ acc }).size(), 'A new Account must have no Task');
     }
 
     @IsTest
-    static void taskFailureDoesNotBlockOthers() {
-        Account survivor = new Account(Name = 'Survivor', AnnualRevenue = BELOW_THRESHOLD);
-        Account removed = new Account(Name = 'Removed', AnnualRevenue = BELOW_THRESHOLD);
+    static void bulkInsertCreatesNoTaskOrFutureCall() {
+        List<Account> accounts = buildBulkAccounts('Bulk No Task ');
 
         Test.startTest();
-        // The removed Account comes first, so its failure precedes the valid Task.
-        insert new List<Account>{ removed, survivor };
-        // The future method runs at stopTest, when this Account no longer exists.
-        delete removed;
+        Integer futureCallsBefore = Limits.getFutureCalls();
+        insertAccounts(accounts);
+        Integer futureCallsMade = Limits.getFutureCalls() - futureCallsBefore;
         Test.stopTest();
 
-        Set<Id> accountIds = new Set<Id>{ survivor.Id, removed.Id };
-        List<Task> tasks = [SELECT WhatId, Subject FROM Task WHERE WhatId IN :accountIds];
-        Assert.areEqual(1, tasks.size(), 'Only the surviving Account must have a Task');
-        Assert.areEqual(survivor.Id, tasks[0].WhatId, 'The Task must belong to the surviving Account');
-        Assert.areEqual(TASK_SUBJECT, tasks[0].Subject, 'The surviving Account must have the follow-up Task');
+        Assert.areEqual(BULK_SIZE, reload(accounts).size(), 'All 200 Accounts must be saved');
+        Assert.areEqual(0, futureCallsMade, 'Inserting Accounts must make no future call');
+        Assert.areEqual(0, findTasks(accounts).size(), 'Inserting 200 Accounts must create no Task');
+    }
+
+    @IsTest
+    static void bulkUpdateCreatesNoTaskOrFutureCall() {
+        List<Account> accounts = setupAccounts(COLD_PREFIX, BULK_SIZE / 2);
+        accounts.addAll(setupAccounts(HOT_PREFIX, BULK_SIZE / 2));
+        Assert.areEqual(BULK_SIZE, accounts.size(), 'The update must cover 200 Accounts');
+        for (Account acc : accounts) {
+            acc.AnnualRevenue = THRESHOLD;
+        }
+
+        Test.startTest();
+        Integer futureCallsBefore = Limits.getFutureCalls();
+        updateAccounts(accounts);
+        Integer futureCallsMade = Limits.getFutureCalls() - futureCallsBefore;
+        Test.stopTest();
+
+        for (Account acc : reload(accounts).values()) {
+            Assert.areEqual(THRESHOLD, acc.AnnualRevenue, 'The update must be saved on Account ' + acc.Id);
+        }
+        Assert.areEqual(0, futureCallsMade, 'Updating Accounts must make no future call');
+        Assert.areEqual(0, findTasks(accounts).size(), 'Updating 200 Accounts must create no Task');
+    }
+
+    @IsTest
+    static void sourceHasNoTaskCreationOrFuture() {
+        List<ApexTrigger> triggers = [
+            SELECT Body
+            FROM ApexTrigger
+            WHERE Name = 'AccountTrigger' AND NamespacePrefix = NULL
+        ];
+        List<ApexClass> classes = [
+            SELECT Body
+            FROM ApexClass
+            WHERE Name = 'AccountTriggerHandler' AND NamespacePrefix = NULL
+        ];
+
+        Assert.areEqual(1, triggers.size(), 'The source of AccountTrigger must be readable');
+        Assert.areEqual(1, classes.size(), 'The source of AccountTriggerHandler must be readable');
+        assertNoTaskOrFuture('AccountTrigger', triggers[0].Body);
+        assertNoTaskOrFuture('AccountTriggerHandler', classes[0].Body);
+    }
+
+    @IsTest
+    static void followupActionLeavesOnlyItsTask() {
+        Account acc = new Account(Name = 'Follow-up Only', AnnualRevenue = BELOW_THRESHOLD);
+        AgentCreateFollowupTask.Request req = new AgentCreateFollowupTask.Request();
+        req.subject = 'Call about renewal';
+        req.confirmed = true;
+
+        Test.startTest();
+        insertAccounts(new List<Account>{ acc });
+        req.accountId = acc.Id;
+        List<AgentCreateFollowupTask.Response> responses = AgentCreateFollowupTask.create(
+            new List<AgentCreateFollowupTask.Request>{ req }
+        );
+        Test.stopTest();
+
+        Assert.areEqual(1, responses.size(), 'One request must get one response');
+        Assert.areEqual(true, responses[0].success, 'The action must succeed: ' + responses[0].message);
+        // Counted after stopTest, so a Task created asynchronously would be found.
+        List<Task> tasks = findTasks(new List<Account>{ acc });
+        Assert.areEqual(1, tasks.size(), 'The Account must have only the Task of the action');
+        Assert.areEqual(responses[0].taskId, tasks[0].Id, 'The only Task must be the one the action returned');
+    }
+
+    /**
+     * Checks that a source has no trace of the removed Task creation, comments
+     * included.
+     * @param name Name of the trigger or class, for the messages
+     * @param source Its source
+     */
+    private static void assertNoTaskOrFuture(String name, String source) {
+        Assert.isTrue(String.isNotBlank(source), 'The source of ' + name + ' must not be empty');
+        // 'Task' also matches names such as createTasks, TASK_SUBJECT and FutureTaskCreator.
+        for (String forbidden : new List<String>{ 'FutureTaskCreator', '@future', 'Task' }) {
+            Assert.isFalse(source.containsIgnoreCase(forbidden), name + ' must not contain ' + forbidden);
+        }
+    }
+
+    /**
+     * Inserts Accounts even when a duplicate rule of the org would warn.
+     * @param accounts Accounts to insert
+     */
+    private static void insertAccounts(List<Account> accounts) {
+        Database.insert(accounts, allowDuplicates());
+    }
+
+    /**
+     * Updates Accounts even when a duplicate rule of the org would warn.
+     * @param accounts Accounts to update
+     */
+    private static void updateAccounts(List<Account> accounts) {
+        Database.update(accounts, allowDuplicates());
+    }
+
+    private static Database.DMLOptions allowDuplicates() {
+        Database.DMLOptions options = new Database.DMLOptions();
+        options.DuplicateRuleHeader.allowSave = true;
+        options.optAllOrNone = true;
+        return options;
+    }
+
+    private static List<Task> findTasks(List<Account> accounts) {
+        Set<Id> accountIds = new Map<Id, Account>(accounts).keySet();
+        return [SELECT Id FROM Task WHERE WhatId IN :accountIds];
     }
 
     /**
@@ -224,7 +321,7 @@ private class AccountTriggerHandlerTest {
     }
 
     private static Account insertAndReload(Account acc) {
-        insert acc;
+        insertAccounts(new List<Account>{ acc });
         return [SELECT AnnualRevenue, Rating FROM Account WHERE Id = :acc.Id];
     }
 

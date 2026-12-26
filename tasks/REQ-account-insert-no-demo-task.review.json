@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-account-insert-no-demo-task",
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "approve",
+      "summary": "The Task creation, its @future method and the handle routing are gone, and the rating rule still matches the business rule. By reading, every criterion has a test that would fail if the behaviour were wrong. The tests were not run in this review. One minor finding about outdated comments outside the plan.",
+      "rules_blockers": 0,
+      "criteria": [
+        {"criterion": 1, "proven": true, "note": "insertCreatesNoTask inserts one Account and asserts zero Tasks with that WhatId after Test.stopTest(), so a Task created asynchronously would be found."},
+        {"criterion": 2, "proven": true, "note": "bulkInsertCreatesNoTaskOrFutureCall inserts 200 Accounts in one all-or-none DML, asserts all 200 are saved, a Limits.getFutureCalls() difference of 0 read before stopTest, and zero Tasks after it."},
+        {"criterion": 3, "proven": true, "note": "bulkUpdateCreatesNoTaskOrFutureCall updates 200 Accounts in one DML and asserts the saved revenue, 0 future calls and zero Tasks after stopTest."},
+        {"criterion": 4, "proven": true, "note": "Code uses >= 1000000 with a null check. Tests assert exact Hot or Cold on re-queried records at 1,000,000, 1,000,001, 999,999, 999,999.99 and null, on both insert and update."},
+        {"criterion": 5, "proven": true, "note": "manualRatingIsReplacedOnSave covers Warm and the opposite rating on update without a revenue change, and Warm and Cold on insert."},
+        {"criterion": 6, "proven": true, "note": "bulkInsertSetsRating checks each of 200 inserted Accounts; bulkUpdateCrossingThresholdSetsRating moves 100 Accounts up and 100 down across the threshold in one DML and checks them all."},
+        {"criterion": 7, "proven": true, "note": "sourceHasNoTaskCreationOrFuture requires one non-blank body each for AccountTrigger and AccountTriggerHandler and refuses Task, @future and FutureTaskCreator, ignoring case. Reading both sources confirms it."},
+        {"criterion": 8, "proven": true, "note": "followupActionLeavesOnlyItsTask inserts an Account, calls the action with confirmed = true, and after stopTest asserts success and exactly one Task whose Id is the returned taskId."}
+      ],
+      "findings": [
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AgentCreateFollowupTaskTest.cls",
+          "line": 4,
+          "owner": "planner",
+          "message": "The class comment still says AccountTrigger creates Tasks in a future method, which this change makes untrue. AccountAssistantUserPermissionTest.cls line 4 says the same. The plan lists this as a known risk, and the tests do not depend on it.",
+          "fix": "No change in this task. Correct both comments the next time a task touches those classes."
+        }
+      ]
+    }
+  ]
+}
