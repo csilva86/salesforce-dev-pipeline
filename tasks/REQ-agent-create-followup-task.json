@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "REQ-agent-create-followup-task",
+  "source": "requirement",
+  "origin": {
+    "text_sha256": "730161e9e978fdf4be29547648624a525b90e860aa63b97614e80046533688ae",
+    "created_at": "2026-12-26T17:03:50+00:00"
+  },
+  "title": "Agent action: create a follow-up task in user mode after confirmation",
+  "business_rule": "A new invocable Apex action, AgentCreateFollowupTask (with sharing), creates one Task per request for the Agentforce account assistant. Inputs: accountId (required), subject (required), dueDate (optional), description (optional) and confirmed (required Boolean). It creates nothing unless confirmed is true, so the agent must ask the rep first. The Task belongs to the running user (OwnerId), is linked to the account (WhatId), has Status 'Not Started' and Priority 'Normal', and its ActivityDate is dueDate or, when blank, today + 3 days. It checks the account with a WITH USER_MODE query and inserts with AccessLevel.USER_MODE, allowing partial success so one bad request does not fail the others. Each response returns success, taskId and a one-sentence message. It changes no other record.",
+  "area": "other",
+  "severity": "medium",
+  "kind": "code",
+  "status": "ready",
+  "triage": {
+    "basis": "requirement",
+    "reason": "Requirement for the Agentforce account assistant (M3). Design decision: the Task is created by Apex in user mode instead of a Flow, because an autolaunched Flow cannot run in pure user mode; a Flow may wrap this action later. Assumptions to confirm: default due date today + 3 calendar days; a due date in the past is refused; subject at most 255 characters; validated in agentforce-dev.",
+    "confirmed_at": "2026-12-26T17:03:52+00:00",
+    "content_sha256": "0927af454bf88ca58e47ac2709d7ce093cd541900ab0b8d64fede6225f876981"
+  },
+  "acceptance": [
+    "A request with confirmed = true, a readable accountId, subject 'Ligar sobre renovacao' and dueDate 2027-01-15 creates one Task with that Subject, WhatId = the account, OwnerId = the running user, Status = 'Not Started', Priority = 'Normal' and ActivityDate = 2027-01-15, and returns success = true with its taskId.",
+    "A request without dueDate creates the Task with ActivityDate = today + 3 days.",
+    "A request with confirmed = false or blank creates no Task and returns success = false with a message saying the rep must confirm first.",
+    "A request with a blank subject, a subject longer than 255 characters, or a dueDate before today creates no Task and returns success = false with a message naming the problem.",
+    "A request for an account the running user cannot read (private sharing, running as a standard user who does not own it), or an Id that does not exist, creates no Task and returns success = false with a message saying the account was not found or is not accessible, without an exception.",
+    "A user without permission to create Tasks gets success = false and a clear message, not an unhandled exception.",
+    "The account query uses WITH USER_MODE and bind variables only; the insert uses AccessLevel.USER_MODE; no other object is changed.",
+    "Calling the action with 200 requests in one transaction (some valid, some invalid) returns 200 responses in the same order, creates Tasks only for the valid ones, and uses one SOQL query and one DML statement without a governor limit error.",
+    "The @InvocableMethod and every @InvocableVariable have a non-empty label and description; the confirmed input's description says the agent must ask the rep before setting it to true."
+  ],
+  "evidence": [],
+  "target_org": "agentforce-dev"
+}

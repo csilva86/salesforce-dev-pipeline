@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-agent-create-followup-task",
+  "validated_at": "2026-12-26T17:11:12+00:00",
+  "target_org": "agentforce-dev",
+  "command": "sf project deploy validate --source-dir force-app/main/default/classes/AgentCreateFollowupTask.cls --source-dir force-app/main/default/classes/AgentCreateFollowupTaskTest.cls --test-level RunSpecifiedTests --tests AgentCreateFollowupTaskTest --target-org agentforce-dev --wait 30 --json",
+  "status": "passed",
+  "job_id": "0Afaj00000wLG0LCAW",
+  "check_only": true,
+  "deploy_status": "Succeeded",
+  "tests_run": 11,
+  "test_failures": [],
+  "criteria": [
+    {
+      "criterion": 1,
+      "test": "AgentCreateFollowupTaskTest.confirmedRequestCreatesTask",
+      "result": "passed"
+    },
+    {
+      "criterion": 2,
+      "test": "AgentCreateFollowupTaskTest.blankDueDateDefaultsToThreeDays",
+      "result": "passed"
+    },
+    {
+      "criterion": 3,
+      "test": "AgentCreateFollowupTaskTest.unconfirmedRequestCreatesNothing",
+      "result": "passed"
+    },
+    {
+      "criterion": 4,
+      "test": "AgentCreateFollowupTaskTest.invalidSubjectOrDueDateIsRefused",
+      "result": "passed"
+    },
+    {
+      "criterion": 5,
+      "test": "AgentCreateFollowupTaskTest.unreadableOrUnknownAccountIsRefused",
+      "result": "passed"
+    },
+    {
+      "criterion": 6,
+      "test": "AgentCreateFollowupTaskTest.userWithoutTaskPermissionGetsMessage",
+      "result": "passed"
+    },
+    {
+      "criterion": 7,
+      "test": "AgentCreateFollowupTaskTest.accessIsInUserModeAndOnlyTasksChange",
+      "result": "passed"
+    },
+    {
+      "criterion": 8,
+      "test": "AgentCreateFollowupTaskTest.bulkRequestsUseOneQueryAndOneDml",
+      "result": "passed"
+    },
+    {
+      "criterion": 9,
+      "test": "AgentCreateFollowupTaskTest.invocableAnnotationsAreDescribed",
+      "result": "passed"
+    }
+  ],
+  "coverage": [
+    {
+      "name": "AgentCreateFollowupTask",
+      "percent": 96.0,
+      "floor": 85,
+      "ok": true
+    }
+  ],
+  "component_failures": [],
+  "problems": []
+}

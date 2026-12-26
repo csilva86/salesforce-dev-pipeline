@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-agent-create-followup-task",
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "approve",
+      "summary": "The action follows the business rule and the plan: one user-mode query, one user-mode partial-success insert, no SOQL or DML in loops, and null-safe checks with the correct boundaries. All nine criteria map to tests with specific assertions, including negative, boundary and 200-request cases. This is a review by reading only: no test was executed, so the org-dependent assumptions (Account OWD Private, Minimum Access profile without Edit Tasks) remain for validation in agentforce-dev. Two minor findings, neither blocking.",
+      "rules_blockers": 0,
+      "criteria": [
+        {"criterion": 1, "proven": true, "note": "confirmedRequestCreatesTask asserts exactly one new Task, all six required values, success and the taskId. The current date is fixed, so the literal due date does not expire."},
+        {"criterion": 2, "proven": true, "note": "blankDueDateDefaultsToThreeDays compares the saved ActivityDate with Date.today().addDays(3), without replacing the current date."},
+        {"criterion": 3, "proven": true, "note": "unconfirmedRequestCreatesNothing covers false and null, the confirm-first message and zero Tasks created."},
+        {"criterion": 4, "proven": true, "note": "invalidSubjectOrDueDateIsRefused covers whitespace, null, 256 characters and yesterday with specific messages; 255 characters and today succeed."},
+        {"criterion": 5, "proven": true, "note": "unreadableOrUnknownAccountIsRefused asserts the Private default, then runs as a Standard User: private and unknown accounts are refused, the owned account succeeds."},
+        {"criterion": 6, "proven": true, "note": "userWithoutTaskPermissionGetsMessage asserts that the profile lacks Edit Tasks, then checks the permission message and zero Tasks created."},
+        {"criterion": 7, "proven": true, "note": "accessIsInUserModeAndOnlyTasksChange checks the source for the single bound USER_MODE query and the single USER_MODE insert, and at run time one DML row and an unchanged account."},
+        {"criterion": 8, "proven": true, "note": "bulkRequestsUseOneQueryAndOneDml sends 200 mixed requests, asserts 1 query, 1 DML statement and 40 Tasks, and matches every response to its position."},
+        {"criterion": 9, "proven": true, "note": "invocableAnnotationsAreDescribed checks a non-empty label and description on all 9 annotations and the ask-the-rep text on confirmed."}
+      ],
+      "findings": [
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AgentCreateFollowupTask.cls",
+          "line": 202,
+          "owner": "dev-apex",
+          "message": "The catch block uses e.getMessage(), which includes the technical 'Insert failed. First exception on row 0...' wrapper, so the message is less clear than the one from a SaveResult and is not one sentence.",
+          "fix": "Use e.getDmlMessage(0) when e.getNumDml() > 0, otherwise e.getMessage()."
+        },
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AgentCreateFollowupTaskTest.cls",
+          "line": 259,
+          "owner": "dev-tests",
+          "message": "failedInsertDoesNotAffectOthers covers a failed SaveResult, but no test reaches the DmlException catch block of insertTasks. It is a small defensive branch and no criterion depends on it.",
+          "fix": "Optional: cover it only if it can be done without adding a test-only seam to the production class."
+        }
+      ]
+    }
+  ]
+}
