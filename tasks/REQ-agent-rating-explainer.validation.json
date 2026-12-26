@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-agent-rating-explainer",
+  "validated_at": "2026-12-26T15:34:56+00:00",
+  "target_org": "agentforce-dev",
+  "command": "sf project deploy validate --source-dir force-app/main/default/objects/Account_Rating_Band__mdt/Account_Rating_Band__mdt.object-meta.xml --source-dir force-app/main/default/objects/Account_Rating_Band__mdt/fields/Rating__c.field-meta.xml --source-dir force-app/main/default/objects/Account_Rating_Band__mdt/fields/Min_Annual_Revenue__c.field-meta.xml --source-dir force-app/main/default/objects/Account_Rating_Band__mdt/fields/Sort_Order__c.field-meta.xml --source-dir force-app/main/default/customMetadata/Account_Rating_Band.Hot.md-meta.xml --source-dir force-app/main/default/customMetadata/Account_Rating_Band.Cold.md-meta.xml --source-dir force-app/main/default/classes/AgentRatingExplainer.cls --source-dir force-app/main/default/classes/AgentRatingExplainerTest.cls --test-level RunSpecifiedTests --tests AgentRatingExplainerTest --target-org agentforce-dev --wait 30 --json",
+  "status": "passed",
+  "job_id": "0Afaj00000wKjfVCAS",
+  "check_only": true,
+  "deploy_status": "Succeeded",
+  "tests_run": 16,
+  "test_failures": [],
+  "criteria": [
+    {
+      "criterion": 1,
+      "test": "AgentRatingExplainerTest.bandTypeAndRecordsExist",
+      "result": "passed"
+    },
+    {
+      "criterion": 2,
+      "test": "AgentRatingExplainerTest.revenueAtThresholdExpectsHot",
+      "result": "passed"
+    },
+    {
+      "criterion": 3,
+      "test": "AgentRatingExplainerTest.revenueJustBelowThresholdExpectsCold",
+      "result": "passed"
+    },
+    {
+      "criterion": 4,
+      "test": "AgentRatingExplainerTest.blankRevenueExpectsColdAndSaysBlank",
+      "result": "passed"
+    },
+    {
+      "criterion": 5,
+      "test": "AgentRatingExplainerTest.matchesRuleComparesCurrentAndExpected",
+      "result": "passed"
+    },
+    {
+      "criterion": 6,
+      "test": "AgentRatingExplainerTest.explanationIsOneCompleteSentence",
+      "result": "passed"
+    },
+    {
+      "criterion": 7,
+      "test": "AgentRatingExplainerTest.thresholdsComeFromMetadata",
+      "result": "passed"
+    },
+    {
+      "criterion": 8,
+      "test": "AgentRatingExplainerTest.unreadableOrUnknownAccountIsNotFound",
+      "result": "passed"
+    },
+    {
+      "criterion": 9,
+      "test": "AgentRatingExplainerTest.queryIsInUserModeAndNoDmlRuns",
+      "result": "passed"
+    },
+    {
+      "criterion": 10,
+      "test": "AgentRatingExplainerTest.bulkRequestsUseOneQuery",
+      "result": "passed"
+    },
+    {
+      "criterion": 11,
+      "test": "AgentRatingExplainerTest.invocableAnnotationsAreDescribed",
+      "result": "passed"
+    }
+  ],
+  "coverage": [
+    {
+      "name": "AgentRatingExplainer",
+      "percent": 100.0,
+      "floor": 85,
+      "ok": true
+    }
+  ],
+  "component_failures": [],
+  "problems": []
+}

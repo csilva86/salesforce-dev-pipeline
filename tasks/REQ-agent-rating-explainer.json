@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "REQ-agent-rating-explainer",
+  "source": "requirement",
+  "origin": {
+    "text_sha256": "4433c61091fffbe94b824fddf368859f6afeb33b499fdef5291c7045c7c4a2c3",
+    "created_at": "2026-12-26T02:54:44+00:00"
+  },
+  "title": "Agent action: explain an account's Rating from revenue bands",
+  "business_rule": "Revenue bands live in a new Custom Metadata type Account_Rating_Band__mdt (fields Rating__c text, Min_Annual_Revenue__c number, Sort_Order__c number) with two records: Hot from 1,000,000 and Cold from 0. A new invocable Apex action, AgentRatingExplainer (with sharing), receives an account Id and returns the account's current Rating, its AnnualRevenue, the expected Rating from the bands (the band with the highest Min_Annual_Revenue__c that is at or below the revenue; blank revenue means the lowest band), the minimum revenue of that band, whether the current Rating matches, and a one-sentence explanation. It reads the account in user mode (WITH USER_MODE). It changes no data.",
+  "area": "other",
+  "severity": "medium",
+  "kind": "code",
+  "status": "ready",
+  "triage": {
+    "basis": "requirement",
+    "reason": "Requirement for the Agentforce account assistant (M1b). Assumptions to confirm: the bands repeat the rule of REQ-account-rating-by-revenue (Hot at 1,000,000 or more, else Cold) but are read from Custom Metadata, not hardcoded; the action explains and never updates the Rating; validated in agentforce-dev.",
+    "confirmed_at": "2026-12-26T02:54:48+00:00",
+    "content_sha256": "bf49da985dfaf52000750f26b583768c3891a50164b5dd73d13cb91534943b61"
+  },
+  "acceptance": [
+    "The Custom Metadata type Account_Rating_Band__mdt exists with fields Rating__c, Min_Annual_Revenue__c and Sort_Order__c, and records Hot (Min_Annual_Revenue__c = 1000000) and Cold (Min_Annual_Revenue__c = 0).",
+    "For an account with AnnualRevenue = 1,000,000 the expected Rating is Hot and the band minimum is 1,000,000.",
+    "For an account with AnnualRevenue = 999,999.99 the expected Rating is Cold.",
+    "For an account with no AnnualRevenue the expected Rating is Cold and the explanation says the revenue is blank.",
+    "When the current Rating equals the expected Rating, matchesRule is true; when it differs (including a blank or Warm Rating), matchesRule is false and the explanation names both values.",
+    "The explanation is one sentence that includes the account's revenue (or that it is blank), the band's minimum and the expected Rating.",
+    "The thresholds come from Account_Rating_Band__mdt: no revenue threshold is hardcoded in the Apex class.",
+    "An Id of an account the running user cannot read, or an Id that does not exist, returns found = false and a message saying the account was not found or is not accessible, without an exception.",
+    "The account query uses WITH USER_MODE and bind variables only, and the action performs no DML.",
+    "Calling the action with 200 requests in one transaction returns 200 responses with at most one SOQL query on Account and no governor limit error.",
+    "The @InvocableMethod and every @InvocableVariable have a non-empty label and description."
+  ],
+  "evidence": [],
+  "target_org": "agentforce-dev"
+}
