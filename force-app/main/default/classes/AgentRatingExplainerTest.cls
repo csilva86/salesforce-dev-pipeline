@@ -147,7 +147,7 @@ private class AgentRatingExplainerTest {
     @IsTest
     static void thresholdsComeFromMetadata() {
         Id accountId = findAccount(AT_THRESHOLD).Id;
-        AgentRatingExplainer.bands = new List<Account_Rating_Band__mdt>{
+        AccountRatingBands.bands = new List<Account_Rating_Band__mdt>{
             newBand('Silver', 500, 2),
             newBand('Gold', 2000000, 1),
             newBand('Bronze', 10, 3)
@@ -359,9 +359,9 @@ private class AgentRatingExplainerTest {
         Account acc = new Account(AnnualRevenue = 100);
 
         Test.startTest();
-        AgentRatingExplainer.bands = new List<Account_Rating_Band__mdt>{ first, second };
+        AccountRatingBands.bands = new List<Account_Rating_Band__mdt>{ first, second };
         AgentRatingExplainer.Response inOrder = AgentRatingExplainer.explainAccount(acc);
-        AgentRatingExplainer.bands = new List<Account_Rating_Band__mdt>{ second, first };
+        AccountRatingBands.bands = new List<Account_Rating_Band__mdt>{ second, first };
         AgentRatingExplainer.Response reversed = AgentRatingExplainer.explainAccount(acc);
         Test.stopTest();
 
@@ -371,7 +371,7 @@ private class AgentRatingExplainerTest {
 
     @IsTest
     static void noBandsIsExplained() {
-        AgentRatingExplainer.bands = new List<Account_Rating_Band__mdt>();
+        AccountRatingBands.bands = new List<Account_Rating_Band__mdt>();
 
         Test.startTest();
         AgentRatingExplainer.Response res = AgentRatingExplainer.explainAccount(

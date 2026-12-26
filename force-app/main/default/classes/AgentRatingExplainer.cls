@@ -1,14 +1,10 @@
 /**
- * Agent action that explains the Rating of an account from the revenue bands in
- * Account_Rating_Band__mdt. It only reads, in user mode. An account the running
+ * Agent action that explains the Rating of an account from the revenue band chosen
+ * by AccountRatingBands. It only reads, in user mode. An account the running
  * user cannot see is reported as not found; a user without access to a returned
  * field gets the query exception, because hiding it would be misleading.
  */
 public with sharing class AgentRatingExplainer {
-    /** Bands of the org, read without a query. Tests replace them. */
-    @TestVisible
-    private static List<Account_Rating_Band__mdt> bands = Account_Rating_Band__mdt.getAll().values();
-
     /** One explanation asked for by the agent. */
     public class Request {
         /** Account to explain. */
@@ -133,7 +129,7 @@ public with sharing class AgentRatingExplainer {
         res.currentRating = acc.Rating;
         res.annualRevenue = acc.AnnualRevenue;
 
-        Account_Rating_Band__mdt band = findBand(acc.AnnualRevenue);
+        Account_Rating_Band__mdt band = AccountRatingBands.findBand(acc.AnnualRevenue);
         if (band == null) {
             res.explanation =
                 'The annual revenue of the account is ' + describe(res.annualRevenue) +
@@ -150,53 +146,6 @@ public with sharing class AgentRatingExplainer {
     }
 
     /**
-     * Finds the band with the highest minimum at or below the revenue. Blank
-     * revenue, or revenue below every minimum, belongs to the lowest band.
-     * @param revenue Annual revenue; may be null
-     * @return The band; null when none is configured
-     */
-    private static Account_Rating_Band__mdt findBand(Decimal revenue) {
-        if (bands.isEmpty()) {
-            return null;
-        }
-        Decimal lowest = lowestMinimum();
-        Decimal effectiveRevenue = revenue == null ? lowest : Math.max(revenue, lowest);
-
-        Account_Rating_Band__mdt best;
-        for (Account_Rating_Band__mdt band : bands) {
-            if (band.Min_Annual_Revenue__c <= effectiveRevenue && (best == null || ranksAbove(band, best))) {
-                best = band;
-            }
-        }
-        return best;
-    }
-
-    /**
-     * Finds the smallest minimum revenue. There must be at least one band.
-     * @return Minimum revenue of the lowest band
-     */
-    private static Decimal lowestMinimum() {
-        Decimal lowest = bands[0].Min_Annual_Revenue__c;
-        for (Account_Rating_Band__mdt band : bands) {
-            lowest = Math.min(lowest, band.Min_Annual_Revenue__c);
-        }
-        return lowest;
-    }
-
-    /**
-     * Compares two bands: the higher minimum wins, then the lower sort order.
-     * @param candidate Band to test
-     * @param current Best band so far
-     * @return True when the candidate should replace the current band
-     */
-    private static Boolean ranksAbove(Account_Rating_Band__mdt candidate, Account_Rating_Band__mdt current) {
-        if (candidate.Min_Annual_Revenue__c == current.Min_Annual_Revenue__c) {
-            return candidate.Sort_Order__c < current.Sort_Order__c;
-        }
-        return candidate.Min_Annual_Revenue__c > current.Min_Annual_Revenue__c;
-    }
-
-    /**
      * Writes the comparison as one sentence.
      * @param res Response with every other value filled
      * @return The sentence
@@ -205,7 +154,7 @@ public with sharing class AgentRatingExplainer {
         String placement;
         if (res.annualRevenue == null) {
             placement = 'The annual revenue of the account is blank, so it belongs to the lowest band';
-        } else if (res.annualRevenue < res.bandMinimumRevenue) {
+        } else if (AccountRatingBands.isBelowEveryMinimum(res.annualRevenue)) {
             placement =
                 'The annual revenue of the account is ' + describe(res.annualRevenue) +
                 ', below the minimum of every band, so it belongs to the lowest band';

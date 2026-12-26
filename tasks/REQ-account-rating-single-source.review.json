@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-account-rating-single-source",
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "approve",
+      "summary": "AccountRatingBands is the only code that reads or compares the bands. The trigger and the agent both call it, and the logic matches the business rule: inclusive minimums, blank or too-low revenue in the lowest band, ties by lower Sort_Order__c, no change without bands. All 10 criteria are proven by the tests the plan names. This was a static review: no tests were run and no git diff was available, so 'same as before' for the agent texts rests on the exact-sentence test, the retained tests and reading the current source. One minor finding, not blocking.",
+      "rules_blockers": 0,
+      "criteria": [
+        {"criterion": 1, "proven": true, "note": "Hot at 1,000,000 and above, Cold at 999,999.99, blank and negative, asserted on re-queried records for insert and update."},
+        {"criterion": 2, "proven": true, "note": "replacedBandsDecideRatingOnInsertAndUpdate checks both sides of the 500,000 and 2,000,000 minimums. Three of its revenues would get another Rating from the configured bands."},
+        {"criterion": 3, "proven": true, "note": "Both agreement tests compare the saved Rating, expectedRating and matchesRule with explicit expected values after insert and update, including blank, exact minimum and below every minimum."},
+        {"criterion": 4, "proven": true, "note": "Ties at an upper and at the lowest minimum are checked through trigger and agent, with the band list in both orders."},
+        {"criterion": 5, "proven": true, "note": "Without bands, Hot, Warm and blank stay as set on insert; Hot, blank and an untouched Cold stay on update. noBandsIsExplained checks the agent's response and message."},
+        {"criterion": 6, "proven": true, "note": "callersHoldNoRatingRule checks both sources for literals, thresholds, band reads and comparisons, and requires a findBand call. Reading both classes confirms it."},
+        {"criterion": 7, "proven": true, "note": "manualRatingIsReplacedOnSave covers contradicting Ratings on insert, and on update when only Rating changes."},
+        {"criterion": 8, "proven": true, "note": "200 inserts and 200 updates crossing the minimum are asserted per record. The no-SOQL test checks the query limit on 200 Accounts and the source of both rating classes."},
+        {"criterion": 9, "proven": true, "note": "The test first asserts that the user has no Customize Application and no SetupEntityAccess to the type, then checks Hot and Cold on insert and update under runAs."},
+        {"criterion": 10, "proven": true, "note": "outputsAndSentencesAreExact asserts every output and the full sentence for 9 cases covering all listed revenues and matching or different Ratings. invocableAnnotationsAreDescribed checks that one method and eight variables are described."}
+      ],
+      "findings": [
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/objects/Account_Rating_Band__mdt/Account_Rating_Band__mdt.object-meta.xml",
+          "line": 3,
+          "owner": "planner",
+          "message": "The type description still says the bands are read by the AgentRatingExplainer action. They now also decide the Rating the trigger saves, so someone editing them in Setup is not told of that effect. The plan lists this as a known risk, and the task keeps the metadata unchanged.",
+          "fix": "No change in this task. Suggest a follow-up task that updates the description."
+        }
+      ]
+    }
+  ]
+}
