@@ -172,6 +172,24 @@ private class AccountTriggerHandlerTest {
     }
 
     @IsTest
+    static void negativeRevenueIsColdOnInsertAndUpdate() {
+        Account changed = setupAccounts(HOT_PREFIX, 1)[0];
+        Assert.areEqual('Hot', changed.Rating, 'The Account must be Hot before the update');
+        changed.AnnualRevenue = -500;
+
+        Test.startTest();
+        Account inserted = insertAndReload(new Account(Name = 'Negative Revenue', AnnualRevenue = -0.01));
+        updateAccounts(new List<Account>{ changed });
+        Test.stopTest();
+
+        Account updated = reload(new List<Account>{ changed }).get(changed.Id);
+        Assert.areEqual(-0.01, inserted.AnnualRevenue, 'The negative revenue must be stored on insert');
+        Assert.areEqual('Cold', inserted.Rating, 'Negative revenue must be Cold on insert');
+        Assert.areEqual(-500, updated.AnnualRevenue, 'The negative revenue must be stored on update');
+        Assert.areEqual('Cold', updated.Rating, 'Negative revenue must turn Cold on update');
+    }
+
+    @IsTest
     static void insertCreatesNoTask() {
         Account acc = new Account(Name = 'No Task', AnnualRevenue = BELOW_THRESHOLD);
 

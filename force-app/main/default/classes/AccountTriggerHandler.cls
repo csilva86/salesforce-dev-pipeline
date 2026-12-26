@@ -1,22 +1,21 @@
 /**
- * Logic for AccountTrigger: rates Accounts by annual revenue.
+ * Logic for AccountTrigger: rates Accounts by annual revenue, using the
+ * configured revenue bands.
  */
 public with sharing class AccountTriggerHandler {
-    private static final Decimal HOT_REVENUE_THRESHOLD = 1000000;
-    private static final String RATING_HOT = 'Hot';
-    private static final String RATING_COLD = 'Cold';
-
     /**
-     * Sets Rating from AnnualRevenue: Hot at or above the threshold, otherwise
-     * Cold (including when there is no revenue). Any Rating set by hand is
-     * replaced. Call it from a before trigger: it changes the records in
-     * memory only.
+     * Sets Rating to the one of the revenue band each Account is in, as chosen by
+     * AccountRatingBands. Any Rating set by hand is replaced. When no bands are
+     * configured, Rating stays as it is. Call it from a before trigger: it changes
+     * the records in memory only.
      * @param accounts Accounts being inserted or updated (Trigger.new)
      */
     public static void setRating(List<Account> accounts) {
         for (Account acc : accounts) {
-            Boolean isHot = acc.AnnualRevenue != null && acc.AnnualRevenue >= HOT_REVENUE_THRESHOLD;
-            acc.Rating = isHot ? RATING_HOT : RATING_COLD;
+            Account_Rating_Band__mdt band = AccountRatingBands.findBand(acc.AnnualRevenue);
+            if (band != null) {
+                acc.Rating = band.Rating__c;
+            }
         }
     }
 }

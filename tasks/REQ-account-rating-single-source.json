@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "id": "REQ-account-rating-single-source",
+  "source": "requirement",
+  "origin": {
+    "text_sha256": "35406feb85d5c7c2096bdd741cabcee1124f73d23a9831a5dc9d0f9b49d5d5a6",
+    "created_at": "2026-12-26T23:37:05+00:00"
+  },
+  "title": "Account Rating: the trigger and the agent read the same revenue bands",
+  "business_rule": "The revenue bands in the Custom Metadata type Account_Rating_Band__mdt are the only definition of the Account Rating rule. AccountTriggerHandler stops using its hardcoded 1,000,000 threshold and its Hot and Cold constants, and sets Rating from the bands. The logic that chooses a band lives in one Apex class, used by both AccountTriggerHandler and AgentRatingExplainer, so the Rating the trigger saves is always the Rating the agent explains. The choice is the one AgentRatingExplainer makes today: the band with the highest Min_Annual_Revenue__c at or below the revenue; blank revenue, or revenue below every minimum, uses the lowest band; on equal minimums the lower Sort_Order__c wins. When no bands are configured, the trigger leaves Rating as it is and the save succeeds. With today's bands (Hot from 1,000,000, Cold from 0) no saved Rating changes. The bands, the inputs, outputs and texts of AgentRatingExplainer, and AccountTrigger do not change.",
+  "area": "automations",
+  "severity": "medium",
+  "kind": "code",
+  "status": "ready",
+  "triage": {
+    "basis": "requirement",
+    "reason": "The threshold exists twice: hardcoded in AccountTriggerHandler and in Account_Rating_Band__mdt, read by AgentRatingExplainer. They agree today, but changing only one makes the agent explain a rule the trigger does not apply. Assumptions to confirm: with no bands configured the trigger keeps the current Rating instead of blocking the save; after a band changes, each Account gets its new Rating only when it is next saved (no mass update); whoever edits the bands in Setup changes the Rating rule without a deploy; Rating__c is free text, so a band must use a value of the Account Rating picklist, and this task does not validate it.",
+    "confirmed_at": "2026-12-26T23:37:42+00:00",
+    "content_sha256": "1f42fc2475e5732d5c7af4071f61ed0dc3aa7de8bbe0137a5508e24ab7f7b0b8"
+  },
+  "acceptance": [
+    "With the configured bands, an Account inserted or updated with AnnualRevenue of 1,000,000 or more is saved with Rating = Hot; with a lower AnnualRevenue, including 999,999.99, a negative one or none, it is saved with Rating = Cold.",
+    "With the bands replaced in a test by other ratings and minimums (for example Warm from 500,000), the Rating saved by the trigger on insert and on update follows the replaced bands.",
+    "For the same Account and the same bands, configured or replaced, the Rating saved by the trigger equals the expectedRating of AgentRatingExplainer and matchesRule is true, including for blank revenue, revenue exactly at a minimum and revenue below every minimum.",
+    "When two bands have the same minimum, the trigger and AgentRatingExplainer both use the one with the lower Sort_Order__c.",
+    "With no bands configured, inserting or updating an Account succeeds and its Rating stays as the user set it, including blank; AgentRatingExplainer still says that no rating bands are configured.",
+    "The source of AccountTriggerHandler and AgentRatingExplainer contains no revenue threshold and no 'Hot' or 'Cold' literal, and neither reads Account_Rating_Band__mdt or compares minimums itself: both call the shared class.",
+    "A Rating set by hand that contradicts the bands is still replaced when the Account is saved.",
+    "Inserting 200 Accounts, and updating 200 Accounts so that their revenues cross a band minimum, saves all of them with the correct Rating, with no SOQL query made by the rating logic and no governor limit error.",
+    "A standard user without any permission on the Custom Metadata type who saves an Account gets the Rating from the bands.",
+    "AgentRatingExplainer keeps its inputs, outputs and explanation texts: for revenue at 1,000,000, at 999,999.99, blank and negative, and for a matching and a different current Rating, it returns the same values and sentences as before."
+  ],
+  "evidence": [],
+  "target_org": "agentforce-dev"
+}

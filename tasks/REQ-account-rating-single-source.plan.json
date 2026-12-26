@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-account-rating-single-source",
+  "summary": "Move the choice of the revenue band into one class, AccountRatingBands, used by AccountTriggerHandler and AgentRatingExplainer, so the Rating the trigger saves is always the one the agent explains.",
+  "approach": "New class `public with sharing class AccountRatingBands`: the only code that reads Account_Rating_Band__mdt or compares minimums. It takes over from AgentRatingExplainer, unchanged in behaviour, the @TestVisible static list `bands` (from getAll(), no SOQL) and the methods findBand, lowestMinimum and ranksAbove. Public API: `static Account_Rating_Band__mdt findBand(Decimal revenue)` (null when no bands are configured) and `static Boolean isBelowEveryMinimum(Decimal revenue)` (false for blank revenue or no bands).\n\nAccountTriggerHandler: remove the three constants; setRating(List<Account>) keeps its signature and assigns band.Rating__c only when findBand returns a band. The source, comments included, must not contain the word 'Task' (existing test sourceHasNoTaskCreationOrFuture).\n\nAgentRatingExplainer: remove the bands list and the three moved methods; explainAccount calls findBand. buildExplanation chooses its sentence with isBelowEveryMinimum(res.annualRevenue) instead of comparing with bandMinimumRevenue, because criterion 6 forbids comparing minimums there; the two conditions are equivalent. Annotations, inputs, outputs, texts and the account query do not change.\n\nTests: AccountRatingBands.bands is the only place to replace bands; statics persist through DML in the same test transaction, so they also reach the trigger. Replaced bands that are saved use Hot, Warm and Cold, which are Account Rating picklist values. Source tests strip comments; a type reference to Account_Rating_Band__mdt is allowed. Exact sentences are built with Decimal.format(), so they do not depend on the locale. The no-SOQL proof calls setRating directly with 200 Accounts in memory, so other automation of the org cannot disturb it.\n\nTest layout: Code Analyzer reports a class whose total cyclomatic complexity reaches about 40, so the new tests are spread; no suppression. Totals below are estimates (methods plus decisions). (1) AccountTriggerHandlerTest, about 38: its existing tests plus only negativeRevenueIsColdOnInsertAndUpdate, which reuses its helpers. (2) New AccountTriggerRatingBandsTest, about 22: receives from it replacedBandsDecideRatingOnInsertAndUpdate, noBandsKeepsRatingOnInsertAndUpdate, ratingLogicMakesNoQueryFor200Accounts and standardUserWithoutBandAccessGetsRating, moves createStandardUser, assertNoBandAccess and newBand, and has its own small setup and DML helpers. (3) AccountRatingBandsTest, about 28: its current tests plus outputsAndSentencesAreExact and its helper assertExactResponse, moved from AgentRatingExplainerTest; it already compares the agent with the bands. (4) AgentRatingExplainerTest, about 38: its existing tests, with only the switch to AccountRatingBands.bands. Moved tests keep their names and assertions. Helpers left unused are removed.\n\nRejected: a shared test utility class (more change to existing tests); a separate class for the exact sentences (AccountRatingBandsTest has room); letting the trigger call AgentRatingExplainer (ties automation to an agent action); a SOQL query on the bands. No permission set change: class access is checked only on the invoked agent action. AccountTrigger and the band metadata do not change. No exception is needed.",
+  "files": [
+    {
+      "path": "force-app/main/default/classes/AccountRatingBands.cls",
+      "agent": "dev-apex",
+      "action": "create",
+      "purpose": "The only reader of the bands and the only code that chooses one: findBand, isBelowEveryMinimum and the replaceable bands list."
+    },
+    {
+      "path": "force-app/main/default/classes/AccountTriggerHandler.cls",
+      "agent": "dev-apex",
+      "action": "modify",
+      "purpose": "Drop the threshold and Rating constants; set Rating from AccountRatingBands.findBand and leave it as it is when there is no band."
+    },
+    {
+      "path": "force-app/main/default/classes/AgentRatingExplainer.cls",
+      "agent": "dev-apex",
+      "action": "modify",
+      "purpose": "Use AccountRatingBands instead of its own bands list and comparisons; inputs, outputs and texts stay the same."
+    },
+    {
+      "path": "force-app/main/default/classes/AccountRatingBandsTest.cls",
+      "agent": "dev-tests",
+      "action": "create",
+      "purpose": "Unit tests of the band choice; proof that trigger and agent agree with configured, replaced and tied bands, that neither caller holds the rule, and that the agent's outputs and sentences are exact."
+    },
+    {
+      "path": "force-app/main/default/classes/AccountTriggerRatingBandsTest.cls",
+      "agent": "dev-tests",
+      "action": "create",
+      "purpose": "Trigger tests about the source of the bands: replaced bands, no bands, no SOQL for 200 Accounts, and a standard user without access to the band type."
+    },
+    {
+      "path": "force-app/main/default/classes/AccountTriggerHandlerTest.cls",
+      "agent": "dev-tests",
+      "action": "modify",
+      "purpose": "Keep the existing tests and add only negative revenue on insert and update; the other new tests and their helpers move to AccountTriggerRatingBandsTest."
+    },
+    {
+      "path": "force-app/main/default/classes/AgentRatingExplainerTest.cls",
+      "agent": "dev-tests",
+      "action": "modify",
+      "purpose": "Replace bands through AccountRatingBands.bands; existing tests and assertions stay. The exact sentence test and its helper move to AccountRatingBandsTest."
+    }
+  ],
+  "verification": [
+    {"criterion": 1, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertAtThresholdIsHot"},
+    {"criterion": 1, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertAboveThresholdIsHot"},
+    {"criterion": 1, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertWithCentsBelowThresholdIsCold"},
+    {"criterion": 1, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.insertWithoutRevenueIsCold"},
+    {"criterion": 1, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.negativeRevenueIsColdOnInsertAndUpdate"},
+    {"criterion": 1, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.updateToThresholdOrAboveTurnsHot"},
+    {"criterion": 1, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.updateBelowThresholdOrClearedTurnsCold"},
+    {"criterion": 2, "verified_by": "apex-test", "reference": "AccountTriggerRatingBandsTest.replacedBandsDecideRatingOnInsertAndUpdate"},
+    {"criterion": 3, "verified_by": "apex-test", "reference": "AccountRatingBandsTest.triggerAndAgentAgreeWithConfiguredBands"},
+    {"criterion": 3, "verified_by": "apex-test", "reference": "AccountRatingBandsTest.triggerAndAgentAgreeWithReplacedBands"},
+    {"criterion": 4, "verified_by": "apex-test", "reference": "AccountRatingBandsTest.equalMinimumsUseLowerSortOrderInTriggerAndAgent"},
+    {"criterion": 5, "verified_by": "apex-test", "reference": "AccountTriggerRatingBandsTest.noBandsKeepsRatingOnInsertAndUpdate"},
+    {"criterion": 5, "verified_by": "apex-test", "reference": "AgentRatingExplainerTest.noBandsIsExplained"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AccountRatingBandsTest.callersHoldNoRatingRule"},
+    {"criterion": 7, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.manualRatingIsReplacedOnSave"},
+    {"criterion": 8, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.bulkInsertSetsRating"},
+    {"criterion": 8, "verified_by": "apex-test", "reference": "AccountTriggerHandlerTest.bulkUpdateCrossingThresholdSetsRating"},
+    {"criterion": 8, "verified_by": "apex-test", "reference": "AccountTriggerRatingBandsTest.ratingLogicMakesNoQueryFor200Accounts"},
+    {"criterion": 9, "verified_by": "apex-test", "reference": "AccountTriggerRatingBandsTest.standardUserWithoutBandAccessGetsRating"},
+    {"criterion": 10, "verified_by": "apex-test", "reference": "AccountRatingBandsTest.outputsAndSentencesAreExact"},
+    {"criterion": 10, "verified_by": "apex-test", "reference": "AgentRatingExplainerTest.invocableAnnotationsAreDescribed"}
+  ],
+  "test_classes": [
+    "AccountRatingBandsTest",
+    "AccountTriggerRatingBandsTest",
+    "AccountTriggerHandlerTest",
+    "AgentRatingExplainerTest"
+  ],
+  "risks": [
+    "Validation sends only the files of this plan: Account_Rating_Band__mdt, its fields and its Hot and Cold records must already be in agentforce-dev, or the classes do not compile or the tests of the configured bands fail.",
+    "Whoever edits the bands in Setup changes the Rating of every Account saved afterwards, without a deploy; Accounts already saved keep their Rating until their next save.",
+    "A band with a Rating__c that is not an Account Rating picklist value is now written by the trigger. If the org restricts that picklist the save can fail. The task leaves this unvalidated.",
+    "If the bands are deleted or not deployed in an org, the trigger silently stops rating Accounts; it no longer falls back to Hot and Cold.",
+    "Tests with the configured bands depend on the real Hot and Cold records, so changing them in the org breaks those tests; they must be updated together with the bands.",
+    "The standard user test must first assert that the user's profile has no access to Account_Rating_Band__mdt (SetupEntityAccess of the profile's permission set). If the org grants that access to Standard User, the assertion fails and another profile is needed.",
+    "The description of Account_Rating_Band__mdt says it is read by AgentRatingExplainer only; it stays outdated because the task keeps the band metadata unchanged.",
+    "AccountTriggerHandlerTest and AgentRatingExplainerTest were already at about 37 and 38 before this task, so they end only about 2 below the complexity limit. Fixes must not add helpers or branches there; new tests of either subject belong in the other two test classes."
+  ]
+}
