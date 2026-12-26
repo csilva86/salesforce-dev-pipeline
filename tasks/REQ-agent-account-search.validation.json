@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-agent-account-search",
+  "validated_at": "2026-12-26T03:20:11+00:00",
+  "target_org": "agentforce-dev",
+  "command": "sf project deploy validate --source-dir force-app/main/default/classes/AgentAccountSearch.cls --source-dir force-app/main/default/classes/AgentAccountSearchTest.cls --test-level RunSpecifiedTests --tests AgentAccountSearchTest --target-org agentforce-dev --wait 30 --json",
+  "status": "passed",
+  "job_id": "0Afaj00000wIz22CAC",
+  "check_only": true,
+  "deploy_status": "Succeeded",
+  "tests_run": 13,
+  "test_failures": [],
+  "criteria": [
+    {
+      "criterion": 1,
+      "test": "AgentAccountSearchTest.returnsMatchesOrderedWithAllFields",
+      "result": "passed"
+    },
+    {
+      "criterion": 2,
+      "test": "AgentAccountSearchTest.returnsFiveAndSaysThereAreMore",
+      "result": "passed"
+    },
+    {
+      "criterion": 3,
+      "test": "AgentAccountSearchTest.noMatchReturnsMessage",
+      "result": "passed"
+    },
+    {
+      "criterion": 4,
+      "test": "AgentAccountSearchTest.blankOrShortTextRunsNoQuery",
+      "result": "passed"
+    },
+    {
+      "criterion": 5,
+      "test": "AgentAccountSearchTest.wildcardsAreMatchedLiterally",
+      "result": "passed"
+    },
+    {
+      "criterion": 6,
+      "test": "AgentAccountSearchTest.standardUserDoesNotSeePrivateAccounts",
+      "result": "passed"
+    },
+    {
+      "criterion": 7,
+      "test": "AgentAccountSearchTest.queryIsStaticAndInUserMode",
+      "result": "passed"
+    },
+    {
+      "criterion": 8,
+      "test": "AgentAccountSearchTest.bulkRequestsUseOneQuery",
+      "result": "passed"
+    },
+    {
+      "criterion": 9,
+      "test": "AgentAccountSearchTest.invocableAnnotationsAreDescribed",
+      "result": "passed"
+    }
+  ],
+  "coverage": [
+    {
+      "name": "AgentAccountSearch",
+      "percent": 100.0,
+      "floor": 85,
+      "ok": true
+    }
+  ],
+  "component_failures": [],
+  "problems": []
+}

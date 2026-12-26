@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "REQ-agent-account-search",
+  "source": "requirement",
+  "origin": {
+    "text_sha256": "f100c70bec8e0ac8fdeedaf5404821bb098f6e1e8ba80d4ddf877f29d9574db7",
+    "created_at": "2026-12-26T02:54:44+00:00"
+  },
+  "title": "Agent action: find accounts by name in user mode",
+  "business_rule": "A new invocable Apex action, AgentAccountSearch (with sharing), lets the Agentforce account assistant find accounts by name. It returns at most 5 accounts whose Name contains the search text, ordered by Name, with Id, Name, Industry, AnnualRevenue, Rating and Owner.Name. It runs in user mode (WITH USER_MODE), so the agent only sees accounts the running user can see. Each request gets its own response; requests are handled in bulk with one query. The invocable method, its inputs and outputs carry label and description texts that tell the agent when to use it.",
+  "area": "other",
+  "severity": "medium",
+  "kind": "code",
+  "status": "ready",
+  "triage": {
+    "basis": "requirement",
+    "reason": "Requirement for the Agentforce account assistant (M1b). Assumptions to confirm: contains-match on Name, case-insensitive; at most 5 results; % and _ typed by the user are treated as literal characters; a search text shorter than 2 characters returns a message instead of results; validated in agentforce-dev.",
+    "confirmed_at": "2026-12-26T02:54:45+00:00",
+    "content_sha256": "44de8599c7ff065b04a7d423120fb9f00c078c1e7f42e242e0b1c2b2fc3150ea"
+  },
+  "acceptance": [
+    "A request with search text 'Acme' returns the accounts whose Name contains 'Acme' (case-insensitive), ordered by Name, with Id, Name, Industry, AnnualRevenue, Rating and Owner name filled.",
+    "When more than 5 accounts match, exactly 5 are returned and the response says there are more matches.",
+    "A request whose search text matches no account returns no accounts and a message saying no account was found.",
+    "A request with blank search text, or text shorter than 2 characters after trimming, returns no accounts and a message asking for at least 2 characters; no query is run for it.",
+    "The characters % and _ in the search text are matched literally, not as wildcards.",
+    "A user without read access to an account (private sharing, running as a standard user who does not own it) does not get that account in the results.",
+    "The SOQL query uses WITH USER_MODE and bind variables only (no dynamic SOQL built from the input).",
+    "Calling the action with 200 requests in one transaction returns 200 responses, each with the matches for its own search text, using a single SOQL query and no governor limit error.",
+    "The @InvocableMethod and every @InvocableVariable have a non-empty label and description."
+  ],
+  "evidence": [],
+  "target_org": "agentforce-dev"
+}
