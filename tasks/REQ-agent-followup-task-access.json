@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "REQ-agent-followup-task-access",
+  "source": "requirement",
+  "origin": {
+    "text_sha256": "317019485d94dfaf679b42494a3a92dfddd615423627441c6f26108bac2b122d",
+    "created_at": "2026-12-26T17:38:30+00:00"
+  },
+  "title": "Permission set Account Assistant User: run AgentCreateFollowupTask and create Tasks",
+  "business_rule": "The existing permission set Account_Assistant_User gives the user who runs the Agentforce account assistant what the action AgentCreateFollowupTask needs: access to the Apex class, Read on Account and the Edit Tasks permission. The permission set was created by hand in agentforce-dev; its current definition is retrieved into this repository and completed, not replaced: every permission it already grants is kept. It follows least privilege: no create, edit or delete on Account, no View All or Modify All, and no administrative system permission. Assigning it to users stays a manual step.",
+  "area": "permissions",
+  "severity": "medium",
+  "kind": "metadata",
+  "status": "ready",
+  "triage": {
+    "basis": "requirement",
+    "reason": "Follow-up of REQ-agent-create-followup-task. Found in agentforce-dev on 2026-12-26: Account_Assistant_User already has the three agent classes and Read on Account, but not Edit Tasks, and it is not in this repository. Assumptions to confirm: complete this permission set instead of creating a new one; keep the access to AgentAccountSearch and AgentRatingExplainer in the same permission set; the Edit Tasks permission also lets the user edit Tasks outside the agent; assigning users is out of scope.",
+    "confirmed_at": "2026-12-26T17:43:00+00:00",
+    "content_sha256": "40e097e0d968725f458fbade1f5d140e814aa54cc0f9682954a6c201b2d9ca37"
+  },
+  "acceptance": [
+    "The permission set Account_Assistant_User is in force-app and grants access to the Apex class AgentCreateFollowupTask.",
+    "Account_Assistant_User grants the Edit Tasks system permission (PermissionsEditTask = true).",
+    "Account_Assistant_User grants Read on Account and does not grant Create, Edit, Delete, View All Records or Modify All Records on Account.",
+    "Account_Assistant_User still grants access to the Apex classes AgentAccountSearch and AgentRatingExplainer, and every permission in the definition retrieved from agentforce-dev is kept.",
+    "Account_Assistant_User does not grant View All Data, Modify All Data, Manage Users, Customize Application or Author Apex.",
+    "A user with the 'Minimum Access - Salesforce' profile and only this permission set assigned, calling AgentCreateFollowupTask with confirmed = true for an account that user owns, gets success = true and one Task is created, owned by that user and linked to the account.",
+    "The same kind of user without the permission set gets success = false and no Task is created."
+  ],
+  "evidence": [],
+  "target_org": "agentforce-dev"
+}

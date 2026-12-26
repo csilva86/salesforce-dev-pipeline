@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-agent-followup-task-access",
+  "summary": "Bring the permission set Account_Assistant_User into the repository and add the missing Edit Tasks permission, so its users can create Tasks with AgentCreateFollowupTask.",
+  "approach": "PERMISSION SET. The file retrieved from agentforce-dev already has the three agent classes, Read on Account and 14 field permissions. The only change is one block after objectPermissions: <userPermissions><enabled>true</enabled><name>EditTask</name></userPermissions>. Everything else stays exactly as retrieved. The action is `modify` because the file exists in the org, although it is new to git: the pull request will show the whole file as added.\n\nTESTS. One new class, AccountAssistantUserPermissionTest, in the style of AccountRatingManagerPermissionTest.\nC1 and C4 (classes): query SetupEntityAccess (Parent.Name, SetupEntityType = 'ApexClass') and match SetupEntityId with ApexClass by Name and NamespacePrefix = NULL. The class access needs this check: a direct call inside System.runAs does not enforce it.\nC2 and C5: query the permission fields on PermissionSet.\nC3: query ObjectPermissions for Account; Read is true, the five others are false.\nC4 (fields): query FieldPermissions and require the 14 retrieved rows with the same read and edit values. Read only: Account.AnnualRevenue, Account.Industry, Account.Rating. Read and edit: Event.Description, Event.IsVisibleInSelfService, Event.Type, Event.WhatId, Event.WhoId, Task.ActivityDate, Task.Description, Task.IsVisibleInSelfService, Task.Type, Task.WhatId, Task.WhoId. A failure names the field that is missing or different.\nC6: inside System.runAs(current user), insert a 'Minimum Access - Salesforce' user without a role and its PermissionSetAssignment (this avoids the mixed DML error). Only then, outside that block, insert the account with OwnerId = that user, because an owner needs Read on Account. Assert that the profile has no Edit Tasks and that the user's only assignment not owned by a profile is Account_Assistant_User. Call the action in System.runAs(user) with confirmed = true; assert success = true, exactly one Task created, OwnerId = the user and WhatId = the account.\nC7: the same kind of user with no such assignment (asserted), calling with a confirmed request for an existing account owned by the running administrator; assert success = false, no taskId, the message about permission to create tasks, and no Task created. The action checks this permission before it looks at the account, so ownership does not affect the result.\nAccountTrigger may create Tasks in a future method: count Tasks right before and after the action, before Test.stopTest() and outside runAs of the limited user. Create at most one user per test method, because the org may have a single free license. Insert accounts with DuplicateRuleHeader.allowSave = true, as AgentCreateFollowupTaskTest does.\n\nREJECTED: a new permission set (the task completes the existing one); changing AgentCreateFollowupTask or its test (already merged, not needed); Edit on Account; removing the Event permissions the action does not use (the task keeps everything retrieved).",
+  "files": [
+    {
+      "path": "force-app/main/default/permissionsets/Account_Assistant_User.permissionset-meta.xml",
+      "agent": "dev-metadata",
+      "action": "modify",
+      "purpose": "Add the Edit Tasks user permission (EditTask) to the retrieved definition and keep everything else unchanged."
+    },
+    {
+      "path": "force-app/main/default/classes/AccountAssistantUserPermissionTest.cls",
+      "agent": "dev-tests",
+      "action": "create",
+      "purpose": "Prove what the permission set grants and does not grant, and that the action works for a minimum access user only with it."
+    }
+  ],
+  "verification": [
+    {
+      "criterion": 1,
+      "verified_by": "apex-test",
+      "reference": "AccountAssistantUserPermissionTest.grantsAccessToFollowupAction"
+    },
+    {
+      "criterion": 2,
+      "verified_by": "apex-test",
+      "reference": "AccountAssistantUserPermissionTest.grantsEditTasks"
+    },
+    {
+      "criterion": 3,
+      "verified_by": "apex-test",
+      "reference": "AccountAssistantUserPermissionTest.accountAccessIsReadOnly"
+    },
+    {
+      "criterion": 4,
+      "verified_by": "apex-test",
+      "reference": "AccountAssistantUserPermissionTest.keepsRetrievedPermissions"
+    },
+    {
+      "criterion": 5,
+      "verified_by": "apex-test",
+      "reference": "AccountAssistantUserPermissionTest.grantsNoAdministrativePermission"
+    },
+    {
+      "criterion": 6,
+      "verified_by": "apex-test",
+      "reference": "AccountAssistantUserPermissionTest.assignedUserCreatesTask"
+    },
+    {
+      "criterion": 7,
+      "verified_by": "apex-test",
+      "reference": "AccountAssistantUserPermissionTest.unassignedUserCreatesNothing"
+    }
+  ],
+  "test_classes": [
+    "AccountAssistantUserPermissionTest"
+  ],
+  "risks": [
+    "Edit Tasks is a general permission: users of this permission set can also create and edit Tasks outside the agent.",
+    "Deploying replaces the permission set in the org with this file. A permission added by hand after the retrieve can be lost; compare with the org before the real deploy.",
+    "Not checked in the org: Salesforce may require Access Activities (ActivitiesAccess) together with Edit Tasks. If the validation reports that dependency, stop and ask the human; do not add a permission the task does not name.",
+    "Criterion 6 assumes that Read on Account is enough to link a Task to an account the user owns. If the validation shows otherwise, stop and report it; Edit on Account is forbidden by criterion 3.",
+    "The user tests need the 'Minimum Access - Salesforce' profile without Edit Tasks and one free Salesforce license in agentforce-dev.",
+    "check_scope.py cannot tell whether the retrieved file was changed, because it is untracked and always counts as changed. The reviewer must check that EditTask is the only addition and that nothing was removed.",
+    "The permission set names three Apex classes, so they must exist in any org it is deployed to."
+  ],
+  "retrieved": [
+    "force-app/main/default/permissionsets/Account_Assistant_User.permissionset-meta.xml"
+  ]
+}
