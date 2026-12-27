@@ -1,8 +1,9 @@
 /**
  * Proves that AgentCreateFollowupTask creates one Task per confirmed and valid
  * request, in user mode, and refuses the others with a clear message.
- * AccountTrigger creates Tasks in a future method, so Tasks are counted right
- * before and after the action, never after Test.stopTest().
+ * Tasks are counted right before and after the action, never after
+ * Test.stopTest(), so that Tasks created asynchronously by other automation in
+ * the org are not counted.
  */
 @IsTest
 private class AgentCreateFollowupTaskTest {

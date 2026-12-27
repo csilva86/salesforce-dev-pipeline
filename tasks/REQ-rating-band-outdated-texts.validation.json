@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-rating-band-outdated-texts",
+  "validated_at": "2026-12-27T18:20:17+00:00",
+  "target_org": "agentforce-dev",
+  "command": "sf project deploy validate --source-dir force-app/main/default/objects/Account_Rating_Band__mdt/Account_Rating_Band__mdt.object-meta.xml --source-dir force-app/main/default/objects/Account_Rating_Band__mdt/fields/Rating__c.field-meta.xml --source-dir force-app/main/default/objects/Account_Rating_Band__mdt/fields/Min_Annual_Revenue__c.field-meta.xml --source-dir force-app/main/default/classes/AgentCreateFollowupTaskTest.cls --source-dir force-app/main/default/classes/AccountAssistantUserPermissionTest.cls --source-dir force-app/main/default/classes/AccountRatingBandsTest.cls --test-level RunSpecifiedTests --tests AccountRatingBandsTest --tests AgentCreateFollowupTaskTest --tests AccountAssistantUserPermissionTest --target-org agentforce-dev --wait 30 --json",
+  "status": "passed",
+  "job_id": "0Afaj00000wPs8gCAC",
+  "check_only": true,
+  "deploy_status": "Succeeded",
+  "tests_run": 30,
+  "test_failures": [],
+  "criteria": [
+    {
+      "criterion": 1,
+      "test": "AccountRatingBandsTest.bandHelpTextsAreExact",
+      "result": "passed"
+    },
+    {
+      "criterion": 2,
+      "test": "AccountRatingBandsTest.bandHelpTextsAreExact",
+      "result": "passed"
+    },
+    {
+      "criterion": 3,
+      "test": "AccountRatingBandsTest.taskTestCommentsAreCurrent",
+      "result": "passed"
+    },
+    {
+      "criterion": 4,
+      "test": "AccountRatingBandsTest.configuredBandsAreUnchanged",
+      "result": "passed"
+    }
+  ],
+  "coverage": [],
+  "component_failures": [],
+  "problems": []
+}

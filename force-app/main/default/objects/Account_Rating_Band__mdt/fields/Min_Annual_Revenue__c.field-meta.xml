@@ -4,7 +4,7 @@
     <description>Lowest annual revenue of the band, inclusive. The band with the highest minimum at or below the account's revenue applies.</description>
     <externalId>false</externalId>
     <fieldManageability>DeveloperControlled</fieldManageability>
-    <inlineHelpText>The lowest annual revenue that belongs to this band. An account with exactly this revenue is in the band.</inlineHelpText>
+    <inlineHelpText>The lowest annual revenue that belongs to this band. An account with exactly this revenue is in the band. A change applies at once to every Account saved afterwards, without a deploy.</inlineHelpText>
     <label>Minimum Annual Revenue</label>
     <precision>18</precision>
     <required>true</required>

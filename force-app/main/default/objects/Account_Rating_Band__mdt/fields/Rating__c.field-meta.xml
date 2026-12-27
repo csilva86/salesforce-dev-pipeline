@@ -4,7 +4,7 @@
     <description>Account Rating expected for accounts in this band. Must match a value of the standard Account Rating picklist.</description>
     <externalId>false</externalId>
     <fieldManageability>DeveloperControlled</fieldManageability>
-    <inlineHelpText>The Account Rating expected in this band, written exactly as in the Account Rating picklist.</inlineHelpText>
+    <inlineHelpText>The Rating saved on every Account in this band when the Account is inserted or updated, written exactly as in the Account Rating picklist. A change applies at once, without a deploy; Accounts already saved change only when they are next saved.</inlineHelpText>
     <label>Rating</label>
     <length>40</length>
     <required>true</required>

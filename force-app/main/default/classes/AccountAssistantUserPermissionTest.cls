@@ -1,8 +1,9 @@
 /**
  * Proves what the Account_Assistant_User permission set grants and does not
  * grant, and that a minimum access user can create a follow-up Task only with it.
- * AccountTrigger creates Tasks in a future method, so Tasks are counted right
- * before and after the action, never after Test.stopTest().
+ * Tasks are counted right before and after the action, never after
+ * Test.stopTest(), so that Tasks created asynchronously by other automation in
+ * the org are not counted.
  */
 @IsTest
 private class AccountAssistantUserPermissionTest {

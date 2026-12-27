@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-rating-band-outdated-texts",
+  "summary": "Update the description and two help texts of Account_Rating_Band__mdt and the header comments of two test classes, so they describe what AccountTrigger does today, with tests that prove the texts and the unchanged bands.",
+  "approach": "Metadata: in the object file replace only <description> with the exact text quoted in the task's business_rule. In Rating__c and Min_Annual_Revenue__c replace only <inlineHelpText> with the exact texts of criteria 1 and 2, each on one line without extra spaces. The <description> of the fields, Sort_Order__c, labels, types and the Hot and Cold records do not change.\n\nComments: in the header of AgentCreateFollowupTaskTest and AccountAssistantUserPermissionTest replace only the sentence that starts with 'AccountTrigger creates Tasks' (lines 4 and 5) with: 'Tasks are counted right before and after the action, never after Test.stopTest(), so that Tasks created asynchronously by other automation in the org are not counted.' Wrap it like the rest of the header. Nothing else in these two classes changes; the comment about an org that may have one future call per inserted account stays, as the task says.\n\nTests: add three methods to AccountRatingBandsTest and extend its header comment to mention them; existing tests and assertions stay as they are. (1) bandHelpTextsAreExact compares getDescribe().getInlineHelpText() of both fields with the complete expected texts. (2) taskTestCommentsAreCurrent reads the Body of the two classes from ApexClass (NamespacePrefix = NULL), asserts that both were found, collapses each run of whitespace and asterisks into one space, so that a line wrap cannot hide the sentence, and asserts that the forbidden sentence is absent, ignoring case. The literal is safe there because AccountRatingBandsTest is not one of the classes checked; it must not be written in either of those two. (3) configuredBandsAreUnchanged reads Account_Rating_Band__mdt.getAll(), not the replaceable AccountRatingBands.bands, and asserts that the keys are exactly Hot and Cold, with their Rating__c and minimums of 1,000,000 and 0.\n\nComplexity: AccountRatingBandsTest is at about 28 (methods plus decisions, estimated) and ends at about 32, below the limit of about 40. Use one loop at most, in the source test, and no new helper.\n\nRejected: a new test class (AccountRatingBandsTest has room and the same subject); tests in AccountTriggerHandlerTest or AgentRatingExplainerTest (near the complexity limit); relying only on the existing AgentRatingExplainerTest.bandTypeAndRecordsExist for criterion 4 (that class is not changed by this plan). Apex cannot read the description of the type, so the reviewer compares it with the business rule. No exception is needed.",
+  "files": [
+    {
+      "path": "force-app/main/default/objects/Account_Rating_Band__mdt/Account_Rating_Band__mdt.object-meta.xml",
+      "agent": "dev-metadata",
+      "action": "modify",
+      "purpose": "Replace the description with the exact text of the business rule: the bands also set the Rating saved by AccountTrigger."
+    },
+    {
+      "path": "force-app/main/default/objects/Account_Rating_Band__mdt/fields/Rating__c.field-meta.xml",
+      "agent": "dev-metadata",
+      "action": "modify",
+      "purpose": "Replace only the inline help text with the exact text of criterion 1."
+    },
+    {
+      "path": "force-app/main/default/objects/Account_Rating_Band__mdt/fields/Min_Annual_Revenue__c.field-meta.xml",
+      "agent": "dev-metadata",
+      "action": "modify",
+      "purpose": "Replace only the inline help text with the exact text of criterion 2."
+    },
+    {
+      "path": "force-app/main/default/classes/AgentCreateFollowupTaskTest.cls",
+      "agent": "dev-tests",
+      "action": "modify",
+      "purpose": "Correct the header comment about why Tasks are counted right before and after the action; no code change."
+    },
+    {
+      "path": "force-app/main/default/classes/AccountAssistantUserPermissionTest.cls",
+      "agent": "dev-tests",
+      "action": "modify",
+      "purpose": "Correct the header comment about why Tasks are counted right before and after the action; no code change."
+    },
+    {
+      "path": "force-app/main/default/classes/AccountRatingBandsTest.cls",
+      "agent": "dev-tests",
+      "action": "modify",
+      "purpose": "Add three tests: exact help texts, outdated sentence gone from the two test classes, configured bands unchanged."
+    }
+  ],
+  "verification": [
+    {"criterion": 1, "verified_by": "apex-test", "reference": "AccountRatingBandsTest.bandHelpTextsAreExact"},
+    {"criterion": 2, "verified_by": "apex-test", "reference": "AccountRatingBandsTest.bandHelpTextsAreExact"},
+    {"criterion": 3, "verified_by": "apex-test", "reference": "AccountRatingBandsTest.taskTestCommentsAreCurrent"},
+    {"criterion": 4, "verified_by": "apex-test", "reference": "AccountRatingBandsTest.configuredBandsAreUnchanged"}
+  ],
+  "test_classes": [
+    "AccountRatingBandsTest",
+    "AgentCreateFollowupTaskTest",
+    "AccountAssistantUserPermissionTest"
+  ],
+  "risks": [
+    "No test covers the description of Account_Rating_Band__mdt: the reviewer must compare it word for word with the business rule, and it is checked in the org with a read-only Tooling API query after the deploy.",
+    "The descriptions of the two fields are not in the task and stay. The one of Rating__c still says 'Account Rating expected for accounts in this band', which is incomplete but not wrong.",
+    "The help text test fails if someone edits a help text in Setup, or if the org has a translation of it in the language of the user who runs the tests.",
+    "The source test needs both checked classes in the org without a namespace; an org that has only part of this repository fails it.",
+    "configuredBandsAreUnchanged depends on the real Hot and Cold records, like existing tests; whoever changes the bands on purpose must update it too."
+  ]
+}

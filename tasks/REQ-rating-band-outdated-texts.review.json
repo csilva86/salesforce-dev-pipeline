@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-rating-band-outdated-texts",
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "approve",
+      "summary": "The description of Account_Rating_Band__mdt is identical to the text quoted in the business_rule: an exact full-text search matches it in both the metadata file and the task. It also agrees with AccountTrigger, AccountTriggerHandler and AccountRatingBands. Both help texts match criteria 1 and 2 exactly, and both test class headers carry the planned sentence. All four criteria are proven by the tests the plan names, judged by reading them; no test was run in this review. The git status given to me lists only the six planned files plus the task and plan. I had no diff tool, so I reviewed the current content of the files and did not compare them line by line with the previous commit to confirm that nothing else changed inside them.",
+      "rules_blockers": 0,
+      "criteria": [
+        {"criterion": 1, "proven": true, "note": "bandHelpTextsAreExact compares the full expected text with the describe help text of Rating__c; the literal and the metadata both match the criterion."},
+        {"criterion": 2, "proven": true, "note": "bandHelpTextsAreExact compares the full expected text with the describe help text of Min_Annual_Revenue__c; the literal and the metadata both match the criterion."},
+        {"criterion": 3, "proven": true, "note": "taskTestCommentsAreCurrent requires both classes to be found, collapses whitespace and asterisks so a line wrap cannot hide the sentence, and asserts it is absent ignoring case. Neither source contains it."},
+        {"criterion": 4, "proven": true, "note": "configuredBandsAreUnchanged reads getAll(), not the replaceable list, and asserts exactly the keys Hot and Cold, their ratings and the minimums 1,000,000 and 0. The two records in the source match."}
+      ],
+      "findings": [
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AccountAssistantUserPermissionTest.cls",
+          "line": 1,
+          "rule": "TST-NO-BULK",
+          "owner": "dev-tests",
+          "message": "review_rules.py warns that this class has no 200-record case. This does not block: the class tests permission set access, the plan only corrects its header comment, and the 200-request case of the action is in AgentCreateFollowupTaskTest.bulkRequestsUseOneQueryAndOneDml.",
+          "fix": "No change in this task."
+        }
+      ]
+    }
+  ]
+}
