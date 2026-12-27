@@ -7,11 +7,11 @@ requirement), plans the change, writes Apex / LWC / metadata with tests, has a
 read-only reviewer check it, validates it **check-only** against a Developer
 org and opens a pull request. A human reviews, merges and deploys.
 
-> Status: **complete (M0–M6).** `/develop` takes a gap from Org Assessment,
+> Status: **complete (M0–M7) and in use.** `/develop` takes a gap from Org Assessment,
 > or a written requirement, through a planner, four developer subagents, an
 > independent read-only reviewer and a check-only validation in a developer
 > org, and opens a pull request with the evidence once you say yes. You merge
-> and deploy; Org Assessment runs again and the gap comes back **met**.
+> and deploy; for a gap, Org Assessment runs again and it comes back **met**.
 
 ## Proven on a real org
 
@@ -19,9 +19,39 @@ org and opens a pull request. A human reviews, merges and deploys.
 |---|---|---|
 | [PR #7](https://github.com/csilva86/salesforce-dev-pipeline/pull/7) | a written requirement: Account rating by revenue | 11 criteria, 12 tests, 100 % coverage; found an existing trigger that would break at 200 records |
 | [PR #9](https://github.com/csilva86/salesforce-dev-pipeline/pull/9) · [PR #10](https://github.com/csilva86/salesforce-dev-pipeline/pull/10) | an Org Assessment gap: a missing permission set | built, validated, deployed by a person, and **met** on the next assessment |
+| [PR #13](https://github.com/csilva86/salesforce-dev-pipeline/pull/13) | a written requirement: agent action that finds accounts by name | 9 criteria, 13 tests, 100 % coverage |
+| [PR #15](https://github.com/csilva86/salesforce-dev-pipeline/pull/15) | a written requirement: agent action that explains an account's Rating | 11 criteria, 16 tests, 100 % coverage |
+| [PR #16](https://github.com/csilva86/salesforce-dev-pipeline/pull/16) | a written requirement: agent action that creates a follow-up task | 9 criteria, 11 tests, 96 % coverage |
+| [PR #17](https://github.com/csilva86/salesforce-dev-pipeline/pull/17) | a written requirement: permission set for the follow-up action | 7 criteria, 7 tests |
+| [PR #18](https://github.com/csilva86/salesforce-dev-pipeline/pull/18) | a written requirement: no demo Task for each new Account | 8 criteria, 15 tests, 100 % coverage |
+| [PR #19](https://github.com/csilva86/salesforce-dev-pipeline/pull/19) | a written requirement: trigger and agent read the same revenue bands | 10 criteria, 45 tests, 100 % coverage |
+| [PR #20](https://github.com/csilva86/salesforce-dev-pipeline/pull/20) | a written requirement: correct outdated descriptions and comments | 4 criteria, 30 tests; texts only |
 
-The full story of both runs, including what went wrong and was fixed:
-[docs/runs.md](docs/runs.md).
+PRs #7 and #9 were validated in `pipeline-dev`, the others in
+`agentforce-dev`. The full story of the first two runs, including what went
+wrong and was fixed: [docs/runs.md](docs/runs.md). The evidence of every run
+is in `tasks/`.
+
+## What it built: an Agentforce account assistant
+
+The runs from PR #13 on built the Apex behind an Agentforce employee agent for
+sales reps. The agent itself was assembled by a person in Agentforce Builder.
+
+| Action | Apex class | What it does |
+|---|---|---|
+| Find Accounts by Name | `AgentAccountSearch` | returns up to 5 accounts the rep is allowed to see |
+| Create Follow-up Task | `AgentCreateFollowupTask` | creates a Task only when the agent reports the rep's confirmation |
+| Explain Account Rating | `AgentRatingExplainer` | explains the Rating from the bands the Account trigger uses |
+
+- **Source:** the Agent Script is in
+  [`aiAuthoringBundles/Account_Assistant`](force-app/main/default/aiAuthoringBundles/Account_Assistant),
+  copied from v3, the version active in the org on 2026-12-27. Changes made in
+  the Builder have to be copied back by hand.
+- **Access:** permission sets `Account_Assistant_User` (classes, objects and
+  fields) and `Account_Assistant_Agent_Access` (the agent).
+- **Not built by the pipeline:** `check_scope.py` does not accept agent files,
+  and deploying the bundle from this repository has not been tested. Deploy
+  files by name, not the whole `force-app`.
 
 ## Guardrails first
 
@@ -82,7 +112,7 @@ test for each acceptance criterion); `dev-metadata`, `dev-apex`, `dev-lwc` and
 `dev-tests` write only their files; `check_scope.py`, Code Analyzer and Jest
 check the result on a `pipeline/GAP-BR-07.2` branch; the read-only `reviewer`
 approves or sends findings back to each file's owner; `validate_run.py` runs a
-check-only deploy in `pipeline-dev` with the plan's tests and an 85 % coverage
+check-only deploy in the task's org (`pipeline-dev` by default) with the plan's tests and an 85 % coverage
 floor per class; and, after you say yes, the pipeline pushes
 `pipeline/GAP-BR-07.2` and opens the PR. See [docs/agents.md](docs/agents.md),
 [docs/review.md](docs/review.md) and [docs/validation.md](docs/validation.md).
@@ -120,6 +150,7 @@ CI never authenticates to an org.
 | M4 | Check-only validation in the dev org and PR via `gh` (first real run: PR #7) |
 | M5 | Closed loop with a real gap, re-checked by Org Assessment ([docs](docs/closed-loop.md), PRs #9–#10) |
 | M6 | Showcase: [csllabs.com](https://csllabs.com/salesforce.html) and [docs/runs.md](docs/runs.md) |
+| M7 | Second org for check-only validation: a task can name `agentforce-dev` as its `target_org` (PR #12) |
 
 ## License
 
