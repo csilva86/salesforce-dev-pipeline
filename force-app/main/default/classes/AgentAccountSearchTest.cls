@@ -380,6 +380,59 @@ private class AgentAccountSearchTest {
     }
 
     @IsTest
+    static void defaultRowLimitIsTwoThousand() {
+        Assert.areEqual(
+            2000,
+            AgentAccountSearch.maxQueryRows,
+            'The default row limit must be 2,000, to keep bulk calls far from the CPU limit'
+        );
+    }
+
+    @IsTest
+    static void sixthMatchAtRowLimitIsNotTooBroad() {
+        AgentAccountSearch.maxQueryRows = 6;
+
+        Test.startTest();
+        AgentAccountSearch.Response res = searchOne('Overflow');
+        Test.stopTest();
+
+        Assert.areEqual(
+            new List<String>{ 'Overflow 1', 'Overflow 2', 'Overflow 3', 'Overflow 4', 'Overflow 5' },
+            namesOf(res.accounts),
+            'The first 5 of the 6 matches must be returned in name order'
+        );
+        Assert.isTrue(res.hasMoreMatches, 'The sixth match, read as the last row allowed, must be reported');
+        Assert.isTrue(
+            res.message.containsIgnoreCase(MORE_MATCHES_MESSAGE),
+            'The message must say there are more matches: ' + res.message
+        );
+        Assert.isFalse(
+            res.message.containsIgnoreCase(TOO_BROAD_MESSAGE),
+            'A request with a sixth match is answered in full, so it was not too broad: ' + res.message
+        );
+    }
+
+    @IsTest
+    static void fiveMatchesUnderRowLimitAreComplete() {
+        AgentAccountSearch.maxQueryRows = 6;
+
+        Test.startTest();
+        AgentAccountSearch.Response res = searchOne('Fivefold');
+        Test.stopTest();
+
+        Assert.areEqual(
+            new List<String>{ 'Fivefold 1', 'Fivefold 2', 'Fivefold 3', 'Fivefold 4', 'Fivefold 5' },
+            namesOf(res.accounts),
+            'All 5 matches must be returned in name order'
+        );
+        Assert.isFalse(res.hasMoreMatches, 'There is no sixth match to report');
+        Assert.isFalse(
+            res.message.containsIgnoreCase(TOO_BROAD_MESSAGE),
+            'Five rows are fewer than the limit, so the search is complete: ' + res.message
+        );
+    }
+
+    @IsTest
     static void invocableAnnotationsAreDescribed() {
         String source = loadSourceWithoutComments();
 
