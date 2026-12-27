@@ -27,10 +27,11 @@ org and opens a pull request. A human reviews, merges and deploys.
 | [PR #19](https://github.com/csilva86/salesforce-dev-pipeline/pull/19) | a written requirement: trigger and agent read the same revenue bands | 10 criteria, 45 tests, 100 % coverage |
 | [PR #20](https://github.com/csilva86/salesforce-dev-pipeline/pull/20) | a written requirement: correct outdated descriptions and comments | 4 criteria, 30 tests; texts only |
 
-PRs #7 and #9 were validated in `pipeline-dev`, the others in
-`agentforce-dev`. The full story of the first two runs, including what went
-wrong and was fixed: [docs/runs.md](docs/runs.md). The evidence of every run
-is in `tasks/`.
+PRs #7 and #9 were validated through the alias `pipeline-dev`, the others
+through `agentforce-dev`. Today both aliases are logins, with different users,
+to the same Developer org. The full story of the first two runs, including
+what went wrong and was fixed: [docs/runs.md](docs/runs.md). The evidence of
+every run is in `tasks/`.
 
 ## What it built: an Agentforce account assistant
 
@@ -60,7 +61,7 @@ that blocks anything outside the pipeline's lane and fails closed:
 
 | | Guardrail | Enforced by |
 |---|---|---|
-| G1 | Only the pipeline orgs (`pipeline-dev`, plus `extraOrgAliases` such as `agentforce-dev`), always named explicitly | hook |
+| G1 | Only the pipeline's org aliases (`pipeline-dev`, plus `extraOrgAliases` such as `agentforce-dev`), always named explicitly | hook |
 | G2 | No real deploy — only `sf project deploy validate` with tests | hook + deny list |
 | G3 | No data changes, no anonymous Apex, no metadata deletes | hook + deny list |
 | G4 | Agents write only `force-app/`, `tasks/`, `runs/` — and only their files of the plan | hook + `check_scope.py` |
@@ -150,7 +151,7 @@ CI never authenticates to an org.
 | M4 | Check-only validation in the dev org and PR via `gh` (first real run: PR #7) |
 | M5 | Closed loop with a real gap, re-checked by Org Assessment ([docs](docs/closed-loop.md), PRs #9–#10) |
 | M6 | Showcase: [csllabs.com](https://csllabs.com/salesforce.html) and [docs/runs.md](docs/runs.md) |
-| M7 | Second org for check-only validation: a task can name `agentforce-dev` as its `target_org` (PR #12) |
+| M7 | Extra org aliases for check-only validation: a task can name one as its `target_org` (PR #12). Not yet exercised with two different orgs |
 
 ## License
 
