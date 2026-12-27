@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-agent-search-row-cap",
+  "rounds": [
+    {
+      "round": 1,
+      "verdict": "approve",
+      "summary": "The limit is 2,000, only its value and comment changed in the class, and every criterion is mapped to a test with specific assertions. One minor note: the limit applies per call of the action, while the rule says per transaction. This review read the code and did not run the tests; the diff facts come from the orchestrator's git diff --stat.",
+      "rules_blockers": 0,
+      "criteria": [
+        {"criterion": 1, "proven": true, "note": "defaultRowLimitIsTwoThousand asserts that maxQueryRows equals 2000 without setting it first."},
+        {"criterion": 2, "proven": true, "note": "sixthMatchAtRowLimitIsNotTooBroad sets the limit to 6 and asserts the first 5 names in order, hasMoreMatches true, the more-matches message and no too-broad message. All 6 rows allowed are read, so it would fail if too-broad took priority."},
+        {"criterion": 3, "proven": true, "note": "fiveMatchesUnderRowLimitAreComplete sets the limit to 6 and asserts all 5 names in order, hasMoreMatches false and no too-broad message."},
+        {"criterion": 4, "proven": true, "note": "rowCapIsReportedAsTooBroad sends two requests with a limit of 3. Both responses must say too broad and must not say that no account was found, including the one with no matches read."},
+        {"criterion": 5, "proven": true, "note": "bulkRequestsUseOneQuery sends 200 distinct texts and asserts exactly one query and the exact account names of each response by position."},
+        {"criterion": 6, "proven": true, "note": "All 13 existing tests are mapped in the plan. The reported diff of the test class has 53 insertions and 0 deletions in one hunk, which matches the three new methods (lines 382-434), so the existing assertions are unchanged. That they pass must be confirmed by validate_run.py."}
+      ],
+      "findings": [
+        {
+          "severity": "minor",
+          "file": "force-app/main/default/classes/AgentAccountSearch.cls",
+          "line": 12,
+          "criterion": 1,
+          "owner": "planner",
+          "message": "The business rule says at most 2,000 accounts per transaction, but the limit applies to each call of the action: several calls in one transaction can each read 2,000 rows while query rows remain. This behaviour existed before, the new comment describes it correctly, the plan lists it as a risk, and the task allows only the value and the comment to change.",
+          "fix": "No code change in this task. Mention it in the pull request so the human can accept it or open a separate task for a limit shared across calls."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "task_id": "REQ-agent-search-row-cap",
+  "summary": "Lower the row limit of AgentAccountSearch from 10,000 to 2,000 so that a bulk call keeps a wide margin under the 10 second CPU limit.",
+  "approach": "AgentAccountSearch.cls: change the initial value of the @TestVisible private static variable maxQueryRows from 10000 to 2000, and its doc comment to explain why (each row is compared with the text of every open request, about 0.5 ms per row with 200 requests, so the limit keeps a bulk call far from the 10 second CPU limit). The comment should say that the limit applies to one call of the action and is shared by its requests, because that is what the code does. Nothing else in the class changes: readMatches already takes the smaller of this limit and the query rows left, and buildResponse already gives the more-matches message priority over the too-broad one.\n\nWhy one request keeps its result: with 6 matches, the sixth row sets hasMore, so the too-broad message is not used even when the limit is reached; with 5 matches, 5 rows are fewer than the limit, so the search is complete. The new tests set maxQueryRows to 6, the smallest limit where both hold.\n\nAgentAccountSearchTest.cls: add three test methods and leave every existing method, assertion, helper and setup record as it is. (1) defaultRowLimitIsTwoThousand asserts that AgentAccountSearch.maxQueryRows is 2000 without setting it first. (2) sixthMatchAtRowLimitIsNotTooBroad sets the limit to 6, searches 'Overflow' (6 accounts in the setup) and asserts the first 5 names in order, hasMoreMatches true, the more-matches message, and no too-broad message. (3) fiveMatchesUnderRowLimitAreComplete sets the limit to 6, searches 'Fivefold' (5 accounts) and asserts all 5 names in order, hasMoreMatches false, and no too-broad message.\n\nCriteria 4 and 5 are already proven by the existing rowCapIsReportedAsTooBroad (limit of 3, two requests) and bulkRequestsUseOneQuery (200 distinct texts), so they get no duplicate tests. For criterion 6, the plan lists all 13 existing tests; the reviewer confirms in the diff that their assertions are unchanged.\n\nRejected: a test that inserts 2,000 accounts (slow, and proves no more than the lowered limit); a CPU time assertion (the task excludes it); moving the limit to custom metadata (not asked for); counting rows across several calls in one transaction (a logic change, and the task allows only the value and the comment to change).",
+  "files": [
+    {
+      "path": "force-app/main/default/classes/AgentAccountSearch.cls",
+      "agent": "dev-apex",
+      "action": "modify",
+      "purpose": "Set maxQueryRows to 2000 and explain the limit in its comment; change nothing else."
+    },
+    {
+      "path": "force-app/main/default/classes/AgentAccountSearchTest.cls",
+      "agent": "dev-tests",
+      "action": "modify",
+      "purpose": "Add three tests: the default limit, and one request with 6 and with 5 matches at a limit of 6. Existing tests stay unchanged."
+    }
+  ],
+  "verification": [
+    {"criterion": 1, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.defaultRowLimitIsTwoThousand"},
+    {"criterion": 2, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.sixthMatchAtRowLimitIsNotTooBroad"},
+    {"criterion": 3, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.fiveMatchesUnderRowLimitAreComplete"},
+    {"criterion": 4, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.rowCapIsReportedAsTooBroad"},
+    {"criterion": 5, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.bulkRequestsUseOneQuery"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.returnsMatchesOrderedWithAllFields"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.returnsFiveAndSaysThereAreMore"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.exactlyFiveMatchesAreComplete"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.noMatchReturnsMessage"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.blankOrShortTextRunsNoQuery"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.twoCharactersAfterTrimmingAreEnough"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.wildcardsAreMatchedLiterally"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.standardUserDoesNotSeePrivateAccounts"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.queryIsStaticAndInUserMode"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.bulkRequestsUseOneQuery"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.mixedRequestsKeepTheirPositions"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.rowCapIsReportedAsTooBroad"},
+    {"criterion": 6, "verified_by": "apex-test", "reference": "AgentAccountSearchTest.invocableAnnotationsAreDescribed"}
+  ],
+  "test_classes": ["AgentAccountSearchTest"],
+  "risks": [
+    "A bulk call whose texts together match 2,000 accounts or more may return incomplete results for some requests, with the too-broad message; before, this started at 10,000. The task accepts this.",
+    "The limit applies to each call of the action, not to the whole transaction as the business rule says: a transaction that calls the action several times can read 2,000 rows each time, while query rows remain. The code already worked this way with 10,000, and changing it is outside the task.",
+    "No test measures CPU time, so the margin rests on the measurement recorded in the task (about 1 s for the comparison loop with 2,000 rows and 200 requests)."
+  ]
+}

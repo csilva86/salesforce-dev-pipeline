@@ -8,9 +8,14 @@ public with sharing class AgentAccountSearch {
     private static final Integer MIN_TEXT_LENGTH = 2;
     private static final Integer MAX_RESULTS = 5;
 
-    /** Most rows one transaction reads, shared by all its requests. Tests lower it. */
+    /**
+     * Most rows one call of the action reads, shared by all its requests. Each row
+     * is compared with the text of every open request, about 0.5 ms per row with
+     * 200 requests, so this keeps a bulk call far from the 10 second CPU limit.
+     * Tests lower it.
+     */
     @TestVisible
-    private static Integer maxQueryRows = 10000;
+    private static Integer maxQueryRows = 2000;
 
     /** One search asked for by the agent. */
     public class Request {

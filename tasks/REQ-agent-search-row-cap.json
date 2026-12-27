@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "REQ-agent-search-row-cap",
+  "source": "requirement",
+  "origin": {
+    "text_sha256": "5dbcf14ed250d2b111f33ce7cb820ced004e5ec82a969cc089df6a9f34847642",
+    "created_at": "2026-12-27T19:28:25+00:00"
+  },
+  "title": "Account search action: read at most 2,000 rows per transaction",
+  "business_rule": "AgentAccountSearch reads at most 2,000 accounts per transaction instead of 10,000, or fewer when the transaction has fewer query rows left, so that a bulk call keeps a wide margin under the 10 second CPU limit. A call with one request gives the same result as before, because it stops at the sixth match or reads at most five rows. When a bulk call reaches the limit, a request without a sixth match still gets the accounts found and the message that the search was too broad. Only the value of the limit and the comment that explains it change: the inputs, outputs, labels, descriptions, messages, query fields, order, sharing and user mode stay the same.",
+  "area": "automations",
+  "severity": "low",
+  "kind": "code",
+  "status": "ready",
+  "triage": {
+    "basis": "requirement",
+    "reason": "The reviewer of REQ-agent-account-search noted that the worst case, one very broad text plus 199 narrow ones over 10,000 rows, was never measured. Measured on 2026-12-27 in agentforce-dev with a read-only script: the comparison loop takes about 0.5 ms per account with 200 requests, so about 5.1 s for 10,000 rows, before the query and the responses; one request takes 14 ms. With 2,000 rows the loop takes about 1 s. Assumptions to confirm: 2,000 is the new limit; a bulk call whose texts together match 2,000 accounts or more may now return incomplete results for some requests, with the message that says so, where before this happened only from 10,000; no criterion measures CPU time, because it varies between runs and would make the test unreliable.",
+    "confirmed_at": "2026-12-27T19:29:56+00:00",
+    "content_sha256": "b4d364d3ebc514e6d2b2d616467196fbf0148a131f6c45a98dcdca81c000fb1a"
+  },
+  "acceptance": [
+    "The row limit of AgentAccountSearch is 2,000 by default.",
+    "With the limit lowered in a test to 6 rows, one request whose text matches more than 5 accounts returns the first 5 in name order, hasMoreMatches is true, and the message says there are more matches and does not say the search was too broad.",
+    "With the limit lowered in a test to 6 rows, one request whose text matches exactly 5 accounts returns all 5 in name order, hasMoreMatches is false, and the message does not say the search was too broad.",
+    "With the limit lowered in a test so that a bulk call reaches it, a request without a sixth match gets the message that the search was too broad and never the message that no account was found.",
+    "A call with 200 requests with different texts still uses one SOQL query, and each response has only the accounts that match its own text, in the order of the requests.",
+    "The existing tests of AgentAccountSearchTest still pass with their assertions unchanged."
+  ],
+  "evidence": [],
+  "target_org": "agentforce-dev"
+}
