@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>Revenue bands that define the expected Account Rating. An account belongs to the band with the highest minimum annual revenue at or below its own revenue; blank revenue means the lowest band. Read by the AgentRatingExplainer action.</description>
+    <description>Revenue bands that define the Account Rating. An account belongs to the band with the highest minimum annual revenue at or below its own revenue; blank revenue, or revenue below every minimum, means the lowest band. AccountTrigger saves the Rating of the band on every Account insert and update, and the AgentRatingExplainer action explains it. Changing a band changes the rule at once, without a deploy; Accounts already saved change only when they are next saved.</description>
     <label>Account Rating Band</label>
     <pluralLabel>Account Rating Bands</pluralLabel>
     <visibility>Public</visibility>

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "REQ-rating-band-outdated-texts",
+  "source": "requirement",
+  "origin": {
+    "text_sha256": "984f9b0eceb20c3d61297915b832dbb228efb3c3c7c0090c55ec88c424c59c6b",
+    "created_at": "2026-12-27T18:13:26+00:00"
+  },
+  "title": "Rating bands and test comments: texts match what the code does today",
+  "business_rule": "Whoever edits a revenue band in Setup is told that the band also sets the Rating saved on Accounts. The description of Account_Rating_Band__mdt stops saying that only the AgentRatingExplainer action reads the bands. It becomes: 'Revenue bands that define the Account Rating. An account belongs to the band with the highest minimum annual revenue at or below its own revenue; blank revenue, or revenue below every minimum, means the lowest band. AccountTrigger saves the Rating of the band on every Account insert and update, and the AgentRatingExplainer action explains it. Changing a band changes the rule at once, without a deploy; Accounts already saved change only when they are next saved.' The help texts of Rating__c and Min_Annual_Revenue__c give the same warning. The class comments of AgentCreateFollowupTaskTest and AccountAssistantUserPermissionTest stop saying that AccountTrigger creates Tasks in a future method, and say instead that Tasks are counted right before and after the action so that Tasks created asynchronously by other automation in the org are not counted. Only these texts change, plus the tests that prove them: no logic, band value, label, field type, permission or existing assertion changes.",
+  "area": "objects-config",
+  "severity": "low",
+  "kind": "metadata",
+  "status": "ready",
+  "triage": {
+    "basis": "requirement",
+    "reason": "Since REQ-account-rating-single-source the bands decide the Rating the trigger saves, and since REQ-account-insert-no-demo-task AccountTrigger creates no Task, but these texts still describe the old behaviour. Assumptions to confirm: the field help texts are included, although the original note was only about the type description, because they are shown next to the fields being edited and Apex can read them. Apex cannot read the description of the type, so no acceptance criterion covers it: the reviewer compares it with the business rule, and it is checked in the org with a read-only Tooling API query after the deploy. The comments saying that an org may have an Account trigger with one future call per account stay, because they are still true for other orgs.",
+    "confirmed_at": "2026-12-27T18:14:43+00:00",
+    "content_sha256": "4709669dd53d404edb94946f9be4ec5927cf9d320c033d278cad9056a4e9983c"
+  },
+  "acceptance": [
+    "The help text of Account_Rating_Band__mdt.Rating__c is exactly: 'The Rating saved on every Account in this band when the Account is inserted or updated, written exactly as in the Account Rating picklist. A change applies at once, without a deploy; Accounts already saved change only when they are next saved.'",
+    "The help text of Account_Rating_Band__mdt.Min_Annual_Revenue__c is exactly: 'The lowest annual revenue that belongs to this band. An account with exactly this revenue is in the band. A change applies at once to every Account saved afterwards, without a deploy.'",
+    "The source of AgentCreateFollowupTaskTest and AccountAssistantUserPermissionTest no longer contains the sentence 'AccountTrigger creates Tasks in a future method'.",
+    "The configured bands do not change: there are exactly two, Hot with a minimum annual revenue of 1,000,000 and Cold with a minimum of 0."
+  ],
+  "evidence": [],
+  "target_org": "agentforce-dev"
+}

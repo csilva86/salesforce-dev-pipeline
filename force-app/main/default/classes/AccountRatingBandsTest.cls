@@ -2,7 +2,8 @@
  * Proves how AccountRatingBands chooses a band, that the Rating saved by
  * AccountTrigger is always the one AgentRatingExplainer expects, that neither of
  * them holds the rule itself, and that the outputs and sentences of the agent
- * are exact.
+ * are exact. Also proves the help texts of the band fields, the configured bands,
+ * and that the comments of the Task tests do not describe an old trigger.
  */
 @IsTest
 private class AccountRatingBandsTest {
@@ -247,6 +248,63 @@ private class AccountRatingBandsTest {
             );
         }
         Test.stopTest();
+    }
+
+    @IsTest
+    static void bandHelpTextsAreExact() {
+        String ratingHelp =
+            'The Rating saved on every Account in this band when the Account is inserted or updated, ' +
+            'written exactly as in the Account Rating picklist. A change applies at once, without a deploy; ' +
+            'Accounts already saved change only when they are next saved.';
+        String minimumHelp =
+            'The lowest annual revenue that belongs to this band. An account with exactly this revenue is in ' +
+            'the band. A change applies at once to every Account saved afterwards, without a deploy.';
+
+        Assert.areEqual(
+            ratingHelp,
+            Account_Rating_Band__mdt.Rating__c.getDescribe().getInlineHelpText(),
+            'The help text of Rating__c must say that the band sets the saved Rating'
+        );
+        Assert.areEqual(
+            minimumHelp,
+            Account_Rating_Band__mdt.Min_Annual_Revenue__c.getDescribe().getInlineHelpText(),
+            'The help text of Min_Annual_Revenue__c must say when a change applies'
+        );
+    }
+
+    @IsTest
+    static void taskTestCommentsAreCurrent() {
+        List<ApexClass> classes = [
+            SELECT Name, Body
+            FROM ApexClass
+            WHERE
+                Name IN ('AgentCreateFollowupTaskTest', 'AccountAssistantUserPermissionTest')
+                AND NamespacePrefix = NULL
+        ];
+        Assert.areEqual(2, classes.size(), 'The source of both test classes must be readable');
+
+        for (ApexClass found : classes) {
+            // A line wrap in a comment, with its asterisk, must not hide the sentence.
+            String source = found.Body.replaceAll('[\\s*]+', ' ');
+            Assert.isFalse(
+                source.containsIgnoreCase('AccountTrigger creates Tasks in a future method'),
+                found.Name + ' must not say that AccountTrigger creates Tasks'
+            );
+        }
+    }
+
+    @IsTest
+    static void configuredBandsAreUnchanged() {
+        Decimal hotMinimum = 1000000;
+        Decimal coldMinimum = 0;
+
+        Map<String, Account_Rating_Band__mdt> configured = Account_Rating_Band__mdt.getAll();
+
+        Assert.areEqual(new Set<String>{ 'Hot', 'Cold' }, configured.keySet(), 'There must be exactly two bands');
+        Assert.areEqual('Hot', configured.get('Hot').Rating__c, 'Wrong Rating of the Hot band');
+        Assert.areEqual(hotMinimum, configured.get('Hot').Min_Annual_Revenue__c, 'Wrong minimum of the Hot band');
+        Assert.areEqual('Cold', configured.get('Cold').Rating__c, 'Wrong Rating of the Cold band');
+        Assert.areEqual(coldMinimum, configured.get('Cold').Min_Annual_Revenue__c, 'Wrong minimum of the Cold band');
     }
 
     /**
