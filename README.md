@@ -75,7 +75,7 @@ $ sf project deploy start --source-dir force-app --target-org pipeline-dev
 [guard_sf] BLOCKED: `sf project deploy start` is blocked. G2: real deploys are the human's job. Use `sf project deploy validate`.
 
 $ sf data query --query "SELECT Id FROM Account" --target-org production
-[guard_sf] BLOCKED: G1: only the pipeline orgs `pipeline-dev`, `agentforce-dev` may be targeted (got: production).
+[guard_sf] BLOCKED: G1: only the pipeline orgs `pipeline-dev` may be targeted (got: production).
 
 $ bash -c "sf apex run --file fix.apex"
 [guard_sf] BLOCKED: Found `sf` in a place the guard cannot check (subshell, script, variable). Run each `sf` command directly.
