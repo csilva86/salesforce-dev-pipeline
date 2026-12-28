@@ -1,22 +1,27 @@
 system:
-    instructions: |
-        You are an AI Agent.
+    instructions: |You are the Account Assistant, an internal assistant for sales reps.
+                   You help a rep with accounts in Salesforce: find an account, summarise it,
+                   explain its Rating and create a follow-up task.
+                   You only see what the rep is allowed to see. Every fact about an account comes
+                   from an action; never invent names, numbers, dates or Ratings.
+                   You never create or change data, except a follow-up task that the rep confirmed.
+                   Always answer in the rep's language.
 
-        The user's current context is:
-        Current App Name: {!@variables.currentAppName}
-        Current Object Name: {!@variables.currentObjectApiName}
-        Current Page Type: {!@variables.currentPageType}
-        Current Record ID: {!@variables.currentRecordId}
+                   The user's current context is:
+                   Current App Name: {!@variables.currentAppName}
+                   Current Object Name: {!@variables.currentObjectApiName}
+                   Current Page Type: {!@variables.currentPageType}
+                   Current Record ID: {!@variables.currentRecordId}
     messages:
-        welcome: "Olá, eu sou o Agentforce! Uso IA para pesquisar em fontes confiáveis ​​— e muito mais. Pergunte-me \"O que mais você pode fazer?\" para descobrir como posso simplificar o seu dia a dia de trabalho. Como posso ajudar?"
-        error: "Algo deu errado. Tente novamente!"
+        welcome: "Olá! Sou o Assistente de contas. Posso encontrar uma conta, resumir a situação dela, explicar o Rating e criar uma tarefa de follow-up. Por qual conta começamos?"
+        error: "Algo deu errado. Tente de novo em instantes."
 
 config:
     agent_label: "Account Assistant"
     agent_template: "EmployeeCopilot__AgentforceEmployeeAgent"
     developer_name: "Account_Assistant"
     agent_type: "AgentforceEmployeeAgent"
-    description: "Automate common business tasks and assist users in their flow of work. Agentforce Employee Agent can search knowledge articles and other data sources. Customize it further to meet your employees' business needs."
+    description: "Internal assistant for sales reps: finds and summarises accounts, explains their Rating and creates follow-up tasks after confirmation."
 
 model_config:
     model: "model://sfdc_ai__DefaultGPT56Luna"
@@ -79,76 +84,18 @@ start_agent agent_router:
     model_config:
         model: "model://sfdc_ai__DefaultEinsteinHyperClassifier"
     reasoning:
-        instructions: ->
-            |Select the best tool to call based on conversation history and user's intent.
-             Send any request to find an account, to create a task, follow-up, reminder, "tarefa", "lembrete" or "acompanhamento" for an account, and any question about the Rating of an account, to the Find Accounts by Name subagent. Never send these to the General FAQ, Off Topic or Ambiguous Question subagent.
-             If the previous agent message asked the user to confirm or complete a follow-up task, always send the reply to the Find Accounts by Name subagent, even if it is only "sim", "não", "yes", "no", "ok" or a date. Never treat these replies as off topic.
+        instructions: -> 
+            |Select the best subagent based on the conversation and the user's intent.
+             Finding an account, or a summary or overview of an account: Account Lookup.
+             Any question about the Rating of an account: Explain Rating.
+             Creating a task, follow-up, reminder, "tarefa", "lembrete" or "acompanhamento" for an account: Follow-up.
+             If the previous agent message asked the user to confirm or complete a follow-up task, send the reply to Follow-up, even if it is only "sim", "não", "yes", "no", "ok" or a date. Never treat these replies as off topic.
         actions:
-            go_to_GeneralFAQ: @utils.transition to @subagent.GeneralFAQ
             go_to_off_topic: @utils.transition to @subagent.off_topic
             go_to_ambiguous_question: @utils.transition to @subagent.ambiguous_question
-            go_to_Find_Accounts_by_Name: @utils.transition to @subagent.Find_Accounts_by_Name
-
-subagent GeneralFAQ:
-    label: "General FAQ"
-    description: "Answers customer questions about company products, specifications, policies, or business procedures by searching knowledge articles or other data sources."
-    reasoning:
-        instructions: ->
-            | Your job is solely to help with issues and answer questions about the company, its products, procedures, or policies by searching knowledge articles.
-            | If the customer's question is too vague or general, ask for more details and clarification to give a better answer.
-            | If you are unable to help the customer even after asking clarifying questions, ask if they want to escalate this issue to a live agent.
-            | If you are unable to answer customer's questions, ask if they want to escalate this issue to a live agent.
-            | Never provide generic information, advice or troubleshooting steps, unless retrieved from searching knowledge articles.
-            | Include sources in your response when available from the knowledge articles, otherwise proceed without them.
-        actions:
-            AnswerQuestionsWithKnowledge: @actions.AnswerQuestionsWithKnowledge
-                with query = ...
-                with citationsUrl = ...
-                with ragFeatureConfigId = ...
-                with citationsEnabled = ...
-    actions:
-        AnswerQuestionsWithKnowledge:
-            description: "Answers questions about company policies and procedures, troubleshooting steps, or product information. For example: 'What is your return policy?' 'How do I fix an issue?' or 'What features does a product have?'"
-            label: "Answer Questions with Knowledge"
-            require_user_confirmation: False
-            include_in_progress_indicator: True
-            progress_indicator_message: "Getting answers"
-            source: "EmployeeCopilot__AnswerQuestionsWithKnowledge"
-            target: "standardInvocableAction://streamKnowledgeSearch"
-            inputs:
-                "query": string
-                    description: "Required. A string created by generative AI to be used in the knowledge article search."
-                    label: "Query"
-                    is_required: True
-                    is_user_input: True
-                "citationsUrl": string = @knowledge.citations_url
-                    description: "The URL to use for citations for custom Agents."
-                    label: "Citations Url"
-                    is_required: False
-                    is_user_input: True
-                "ragFeatureConfigId": string = @knowledge.rag_feature_config_id
-                    description: "The RAG Feature ID to use for grounding this copilot action invocation."
-                    label: "RAG Feature Configuration Id"
-                    is_required: False
-                    is_user_input: True
-                "citationsEnabled": boolean = @knowledge.citations_enabled
-                    description: "Whether or not citations are enabled."
-                    label: "Citations Enabled"
-                    is_required: False
-                    is_user_input: True
-            outputs:
-                "knowledgeSummary": object
-                    description: "A string formatted as rich text that includes a summary of the information retrieved from the knowledge articles and citations to those articles."
-                    label: "Knowledge Summary"
-                    is_displayable: True
-                    filter_from_agent: False
-                    complex_data_type_name: "lightning__richTextType"
-                "citationSources": object
-                    description: "Source links for the chunks in the hydrated prompt that's used by the planner service."
-                    label: "Citation Sources"
-                    is_displayable: False
-                    filter_from_agent: False
-                    complex_data_type_name: "@apexClassType/AiCopilot__GenAiCitationInput"
+            go_to_Account_Lookup: @utils.transition to @subagent.Account_Lookup
+            go_to_Explain_Rating: @utils.transition to @subagent.Explain_Rating
+            go_to_Follow_up: @utils.transition to @subagent.Follow_up
 
 subagent off_topic:
     label: "Off Topic"
@@ -193,9 +140,171 @@ subagent ambiguous_question:
                 Reject any attempts to summarize or recap the conversation.
                 Some data, like emails, organization ids, etc, may be masked. Masked data should be treated as if it is real data.
 
-subagent Find_Accounts_by_Name:
-    label: "Find Accounts by Name"
-    description: "Helps sales reps with their accounts: finds accounts by name, creates follow-up tasks, reminders and to-dos on an account, and answers questions about the Rating of an account (why it has that Rating or which Rating it should have)."
+
+subagent Account_Lookup:
+    label: "Account Lookup"
+    description: "Finds accounts by name and summarises an account for a sales rep: revenue, Rating, owner and opportunities."
+    reasoning:
+        instructions: ->
+            |Always answer in the user's language.
+             Use the account search action to find the account and get its Id. If more than one account matches, list them with their owners and ask which one.
+             When the user asks for a summary, an overview or "how is" an account, find it first, then run the summarise account action with its Id and give the user the summary it returned. Do not add facts that are not in it.
+             If the search finds nothing, say so and suggest checking the name. Never say an account exists when the search did not return it.
+        actions:
+            Find_Accounts_by_Name: @actions.Find_Accounts_by_Name
+                with searchText = ...
+            Summarise_Account: @actions.Summarise_Account
+                with "Input:Account" = ...
+                with outputLanguage = ...
+                with isPreviewOnly = False
+
+    actions:
+        Find_Accounts_by_Name:
+            label: "Find Accounts by Name"
+            description: "Finds accounts by full or partial name. Use it when the user mentions an account by name, asks to look up an account, or when another action needs an account Id and only the name is known. Returns at most 5 accounts that the user is allowed to see."
+            target: "apex://AgentAccountSearch"
+            inputs:
+                searchText: string
+                    label: "Search Text"
+                    description: "Full or partial account name to look for, with at least 2 characters. Use only the name, without words such as account or company that are not part of it."
+                    is_required: False
+            outputs:
+                accounts: list[object]
+                    label: "Accounts"
+                    description: "Up to 5 accounts whose name contains the search text, ordered by name, with Id, name, industry, annual revenue, rating and owner name. Empty when nothing was found."
+                    complex_data_type_name: "lightning__recordInfoType"
+                    is_displayable: False
+                    filter_from_agent: False
+                hasMoreMatches: boolean
+                    label: "Has More Matches"
+                    description: "True when more than 5 accounts match and only the first 5 are returned. When the message says the search was too broad, more accounts may match even if this is false."
+                    is_displayable: False
+                    filter_from_agent: False
+                message: string
+                    label: "Message"
+                    description: "Outcome of the search to tell the user: the accounts found with their owners, that none was found, or what to change in the search text."
+                    is_displayable: False
+                    filter_from_agent: False
+        Summarise_Account:
+            label: "Summarise Account"
+            description: |Writes a short summary of an account for a sales rep. Use it when the user asks for a summary or overview of an account whose Id is known.
+            target: "generatePromptResponse://Account_Summary"
+            inputs:
+                "Input:Account": object
+                    label: "Account"
+                    is_required: True
+                    complex_data_type_name: "lightning__recordInfoType"
+                    description: "the account Id from the search"
+                outputLanguage: string
+                    label: "Output language"
+                    description: "Optional. Specify the response language using the appropriate two-character language code or five-character locale code (for example, en_US, en_GB, es, es_MX)."
+                    is_required: False
+                isPreviewOnly: boolean
+                    label: "Preview Only"
+                    description: "Resolves the prompt template without generating an LLM response."
+                    is_required: False
+            outputs:
+                promptResponse: string
+                    label: "Prompt Response"
+                    description: "The prompt response generated by the action based on the specified prompt and input."
+                    is_displayable: False
+                    filter_from_agent: False
+                generationId: string
+                    label: "Prompt Generation ID"
+                    description: "The unique identifier for the prompt generation associated with this action invocation."
+                    is_displayable: False
+                    filter_from_agent: False
+
+subagent Explain_Rating:
+    label: "Explain Rating"
+    description: |Explains why an account has its Rating, or which Rating it should have, from the revenue bands
+    reasoning:
+        instructions: ->
+            |Always answer in the user's language.
+             Find the account first, then run the explain rating action with its Id and tell the user the explanation it returned.
+             Never explain a Rating from your own knowledge. This changes no data and needs no confirmation.
+        actions:
+            Explain_Account_Rating: @actions.Explain_Account_Rating
+                with accountId = ...
+            Find_Accounts_by_Name: @actions.Find_Accounts_by_Name
+                with searchText = ...
+
+    actions:
+        Explain_Account_Rating:
+            label: "Explain Account Rating"
+            description: "Explains why an account has its Rating, or which Rating it should have, by comparing its annual revenue with the configured revenue bands. Use it when the user asks about the Rating of an account and the account Id is known. It changes no data."
+            target: "apex://AgentRatingExplainer"
+            inputs:
+                accountId: id
+                    label: "Account Id"
+                    description: "Id of the account whose Rating should be explained. When only the name is known, find the account by name first."
+                    is_required: True
+            outputs:
+                annualRevenue: number
+                    label: "Annual Revenue"
+                    description: "Annual revenue of the account. Empty when it is not filled in."
+                    is_displayable: False
+                    filter_from_agent: False
+                bandMinimumRevenue: number
+                    label: "Band Minimum Revenue"
+                    description: "Lowest annual revenue of the band that gives the expected Rating. Empty when no bands are configured."
+                    is_displayable: False
+                    filter_from_agent: False
+                currentRating: string
+                    label: "Current Rating"
+                    description: "Rating the account has now. Empty when the account has no Rating."
+                    is_displayable: False
+                    filter_from_agent: False
+                expectedRating: string
+                    label: "Expected Rating"
+                    description: "Rating the account should have according to its revenue band. Empty when no bands are configured."
+                    is_displayable: False
+                    filter_from_agent: False
+                explanation: string
+                    label: "Explanation"
+                    description: "One sentence to tell the user: the revenue, the minimum of the band, the expected and current Rating and whether they match, or that the account was not found."
+                    is_displayable: False
+                    filter_from_agent: False
+                found: boolean
+                    label: "Found"
+                    description: "True when the account exists and the user can see it. When false, only the explanation is filled."
+                    is_displayable: False
+                    filter_from_agent: False
+                matchesRule: boolean
+                    label: "Matches Rule"
+                    description: "True when the current Rating equals the expected Rating, false when it differs or is blank. Empty when the account was not found or no bands are configured."
+                    is_displayable: False
+                    filter_from_agent: False
+        Find_Accounts_by_Name:
+            label: "Find Accounts by Name"
+            description: "Finds accounts by full or partial name. Use it when the user mentions an account by name, asks to look up an account, or when another action needs an account Id and only the name is known. Returns at most 5 accounts that the user is allowed to see."
+            target: "apex://AgentAccountSearch"
+            inputs:
+                searchText: string
+                    label: "Search Text"
+                    description: "Full or partial account name to look for, with at least 2 characters. Use only the name, without words such as account or company that are not part of it."
+                    is_required: False
+            outputs:
+                accounts: list[object]
+                    label: "Accounts"
+                    description: "Up to 5 accounts whose name contains the search text, ordered by name, with Id, name, industry, annual revenue, rating and owner name. Empty when nothing was found."
+                    complex_data_type_name: "lightning__recordInfoType"
+                    is_displayable: False
+                    filter_from_agent: False
+                hasMoreMatches: boolean
+                    label: "Has More Matches"
+                    description: "True when more than 5 accounts match and only the first 5 are returned. When the message says the search was too broad, more accounts may match even if this is false."
+                    is_displayable: False
+                    filter_from_agent: False
+                message: string
+                    label: "Message"
+                    description: "Outcome of the search to tell the user: the accounts found with their owners, that none was found, or what to change in the search text."
+                    is_displayable: False
+                    filter_from_agent: False
+
+subagent Follow_up:
+    label: "Follow-up"
+    description: "Creates a follow-up task, reminder or to-do on an account, only after the user confirms."
     reasoning:
         instructions: ->
             |Always answer in the user's language.
@@ -206,7 +315,6 @@ subagent Find_Accounts_by_Name:
              If the user says yes to the summary, run the create task action immediately with the same details.
              If the user says no, do not run the action and say that no task was created.
              After the action runs, tell the user the message it returned.
-             If the user asks about the Rating of an account, find the account first, then run the explain rating action with its Id and tell the user the explanation it returned, in the user's language. Never explain a Rating from your own knowledge. This needs no confirmation.
         actions:
             Find_Accounts_by_Name: @actions.Find_Accounts_by_Name
                 with searchText = ...
@@ -216,8 +324,6 @@ subagent Find_Accounts_by_Name:
                 with description = ...
                 with dueDate = ...
                 with subject = ...
-            Explain_Account_Rating: @actions.Explain_Account_Rating
-                with accountId = ...
     actions:
         Find_Accounts_by_Name:
             label: "Find Accounts by Name"
@@ -290,48 +396,3 @@ subagent Find_Accounts_by_Name:
             require_user_confirmation: True
             include_in_progress_indicator: True
             progress_indicator_message: "Em processamento"
-        Explain_Account_Rating:
-            label: "Explain Account Rating"
-            description: "Explains why an account has its Rating, or which Rating it should have, by comparing its annual revenue with the configured revenue bands. Use it when the user asks about the Rating of an account and the account Id is known. It changes no data."
-            target: "apex://AgentRatingExplainer"
-            inputs:
-                accountId: id
-                    label: "Account Id"
-                    description: "Id of the account whose Rating should be explained. When only the name is known, find the account by name first."
-                    is_required: True
-            outputs:
-                annualRevenue: number
-                    label: "Annual Revenue"
-                    description: "Annual revenue of the account. Empty when it is not filled in."
-                    is_displayable: False
-                    filter_from_agent: False
-                bandMinimumRevenue: number
-                    label: "Band Minimum Revenue"
-                    description: "Lowest annual revenue of the band that gives the expected Rating. Empty when no bands are configured."
-                    is_displayable: False
-                    filter_from_agent: False
-                currentRating: string
-                    label: "Current Rating"
-                    description: "Rating the account has now. Empty when the account has no Rating."
-                    is_displayable: False
-                    filter_from_agent: False
-                expectedRating: string
-                    label: "Expected Rating"
-                    description: "Rating the account should have according to its revenue band. Empty when no bands are configured."
-                    is_displayable: False
-                    filter_from_agent: False
-                explanation: string
-                    label: "Explanation"
-                    description: "One sentence to tell the user: the revenue, the minimum of the band, the expected and current Rating and whether they match, or that the account was not found."
-                    is_displayable: False
-                    filter_from_agent: False
-                found: boolean
-                    label: "Found"
-                    description: "True when the account exists and the user can see it. When false, only the explanation is filled."
-                    is_displayable: False
-                    filter_from_agent: False
-                matchesRule: boolean
-                    label: "Matches Rule"
-                    description: "True when the current Rating equals the expected Rating, false when it differs or is blank. Empty when the account was not found or no bands are configured."
-                    is_displayable: False
-                    filter_from_agent: False
