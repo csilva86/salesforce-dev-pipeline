@@ -22,6 +22,8 @@ what you were trying to do.
 | **G4** | **Write only in the lane** | File tools write only `force-app/`, `tasks/` and `runs/`. Scripts, contracts, tests, CI and config change only through the human's PRs. Each subagent writes only its files of the plan; `scripts/check_scope.py` fails a run that touches anything else. Never read CLI auth (`.sf/`, `.sfdx/`), keys or `.env`. |
 | **G5** | **A person approves** | Only tasks with `status: ready` are worked on; `needs-confirmation` tasks wait for the human to run `gaps_to_tasks.py confirm`. A confirmed task carries a fingerprint: if its criteria change, the run stops until the human runs `reopen` and `confirm` again. The pipeline commits and pushes only its own `pipeline/<TASK_ID>` branch, and only after the human says yes; it opens the PR, never merges it (the hook blocks pushes to `main`, force pushes, history rewrites and `gh pr merge`). |
 | **G6** | **Tests prove it** | Each new Apex class has ≥ 85 % coverage from its own tests; every acceptance criterion maps to at least one test; CI (pytest, Code Analyzer, Jest, gitleaks) is green. |
+| **G8** | **Never production** | Before a validation, `python scripts/check_org.py --alias <ORG>` reads the Organization record and refuses anything that is not a sandbox, a Developer Edition or a trial/scratch org; `validate_run.py` refuses an alias without an allowed gate from the last 7 days. |
+| **G9** | **A client's work stays in the client's repository** | For a real client, the pipeline runs in the client's private construction repository, made by the human with `scripts/client_repo.py init` (blocked for agents) from a release tag. A salesforce-delivery client folder's `entrada/`, `privado/` and `entrega/` are sealed (`.claude/hooks/guard_client.py`). |
 | **G7** | **Client data stays home** | Snapshots, reports and run logs are git-ignored. Never paste org data, usernames or IDs from a real client into commits, PRs or docs. |
 
 Never run `sf org display` or `sf org list auth` (they print tokens), and never
@@ -58,6 +60,7 @@ npm run test:unit                                     # LWC Jest tests
 python scripts/gaps_to_tasks.py from-gaps <gaps.json> # gaps -> tasks/ (never overwrites)
 python scripts/gaps_to_tasks.py validate              # check tasks/*.json
 python scripts/check_scope.py <TASK_ID>               # the run touched only its plan
+python scripts/check_org.py --alias <ORG>             # org gate before validating (G8)
 python scripts/review_rules.py --task <TASK_ID>       # mechanical review checklist
 python scripts/check_scope.py <TASK_ID> --reviewed    # ... and the reviewer approved
 python scripts/validate_run.py <TASK_ID>              # check-only in pipeline-dev

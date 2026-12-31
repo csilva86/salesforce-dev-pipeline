@@ -1,0 +1,99 @@
+{
+  "project": "exemplo-biblioteca",
+  "snapshot": "tests/fixtures/snapshot-basic",
+  "requirements": "tests/fixtures/delivery-requirements.yaml",
+  "generated_at": "2026-12-31T14:00:44-03:00",
+  "not_assessed": [],
+  "gaps": [
+    {
+      "check_id": "BR-01.1",
+      "business_rule_id": "BR-01",
+      "business_rule": "Só a equipe da biblioteca cria e edita livros; os demais só consultam.",
+      "area": "objects-config",
+      "severity": "high",
+      "status": "not_met",
+      "what": "O objeto Library_Book__c existe na org.",
+      "rule": {
+        "type": "objects_exist",
+        "objects": [
+          "Library_Book__c"
+        ]
+      },
+      "summary": "0 of 1 objects exist. Missing: Library_Book__c.",
+      "recommendation": "Make Library_Book__c available: enable the Salesforce feature that provides it, or deploy the custom object.",
+      "evidence": [
+        {
+          "file": "objects-config/sobjects.json",
+          "values": {
+            "found": [],
+            "missing": [
+              "Library_Book__c"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "check_id": "BR-01.2",
+      "business_rule_id": "BR-01",
+      "business_rule": "Só a equipe da biblioteca cria e edita livros; os demais só consultam.",
+      "area": "permissions",
+      "severity": "high",
+      "status": "not_met",
+      "what": "O permission set Library_Team dá Read, Create e Edit em Library_Book__c.",
+      "rule": {
+        "type": "object_access",
+        "permission_sets": [
+          "Library_Team"
+        ],
+        "object": "Library_Book__c",
+        "access": [
+          "read",
+          "create",
+          "edit"
+        ]
+      },
+      "summary": "0 of 1 grant read, create, edit on Library_Book__c. Library_Team (not found).",
+      "recommendation": "Grant read, create and edit on Library_Book__c through a permission set (Library_Team) assigned to the users who need it, rather than through profiles.",
+      "evidence": [
+        {
+          "file": "permissions/permission-sets.json",
+          "where": {
+            "name": "Library_Team"
+          },
+          "values": {
+            "found": false
+          }
+        }
+      ]
+    },
+    {
+      "check_id": "BR-02.1",
+      "business_rule_id": "BR-02",
+      "business_rule": "Um colaborador tem no máximo 3 empréstimos ativos.",
+      "area": "objects-config",
+      "severity": "high",
+      "status": "not_met",
+      "what": "O objeto Library_Loan__c existe na org.",
+      "rule": {
+        "type": "objects_exist",
+        "objects": [
+          "Library_Loan__c"
+        ]
+      },
+      "summary": "0 of 1 objects exist. Missing: Library_Loan__c.",
+      "recommendation": "Make Library_Loan__c available: enable the Salesforce feature that provides it, or deploy the custom object.",
+      "evidence": [
+        {
+          "file": "objects-config/sobjects.json",
+          "values": {
+            "found": [],
+            "missing": [
+              "Library_Loan__c"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

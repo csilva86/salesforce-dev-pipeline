@@ -155,8 +155,13 @@ python scripts/check_scope.py <TASK_ID> --reviewed
 ## 9. Check-only validation in the task's org
 
 ```bash
+python scripts/check_org.py --alias <ORG>
 python scripts/validate_run.py <TASK_ID>
 ```
+
+`check_org.py` is the org gate (G8): it shows the org's name, type and
+whether it is a sandbox, and refuses production. If it refuses, stop and tell
+the human: the pipeline never validates in production. It is valid for 7 days.
 
 It deploys nothing: `sf project deploy validate` in `<ORG>` with the plan's
 files, the plan's test classes and the coverage floor from

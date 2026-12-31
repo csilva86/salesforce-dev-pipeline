@@ -145,6 +145,8 @@ HTTP_WRITE = re.compile(
 
 # G5: only a person confirms a task (marks it ready for the agents).
 HUMAN_ONLY = re.compile(r"gaps_to_tasks(?:\.py)?\b[^\n;&|]*\b(?:confirm|reopen)\b")
+# G9: only a person creates a client's construction repository (it names the client's org).
+CLIENT_REPO = re.compile(r"(?<![\w-])client_repo(?:\.py)?(?![\w-])")
 
 SECRET_PATH = re.compile(
     r"(?:^|[\s/\\\"'=])(?:\.sfdx?|\.sf)(?:[/\\]|$|\s)"  # CLI auth folders
@@ -343,6 +345,9 @@ def check_shell(command: str) -> None:
     if SECRET_PATH.search(command):
         block("G4: CLI auth files, keys and .env files are off limits.")
 
+    if CLIENT_REPO.search(command):
+        block("G9: only a person creates a client's construction repository. Ask the human to run "
+              "`python scripts/client_repo.py init <folder> --alias <client org alias>` in their own terminal.")
     if HUMAN_ONLY.search(command):
         block("G5: only a person confirms or reopens a task. Ask the human to run "
               "`python scripts/gaps_to_tasks.py confirm <id>` (or `reopen <id>`) in their own terminal.")
