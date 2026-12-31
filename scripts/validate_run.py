@@ -242,6 +242,13 @@ def validate(root: Path, task_id: str, from_json: Path | None = None, base: str 
     cfg = load_config(root)
     task = json.loads((root / "tasks" / f"{task_id}.json").read_text(encoding="utf-8"))
     alias = target_alias(task, cfg)
+    if not from_json:  # parsing a saved result touches no org; a real validation needs the gate (G8)
+        import check_org
+
+        try:
+            check_org.require(root, alias)
+        except check_org.GateError as exc:
+            raise ValidationError(str(exc)) from None
     command = validate_command(plan, alias)
     guarded(command, root)
 

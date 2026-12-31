@@ -45,6 +45,7 @@ def repo(tmp_path: Path) -> Path:
     git(tmp_path, "init", "-q", "-b", "main")
     write(tmp_path, "pipeline.config.json", '{"devOrgAlias": "pipeline-dev", "minCoveragePerClass": 85, "reviewRounds": 2}')
     write(tmp_path, "README.md", "x\n")
+    write(tmp_path, ".gitignore", "runs/\n")  # as in the repository: runs/ (and the org gate) stay local
     git(tmp_path, "add", "-A")
     git(tmp_path, "commit", "-q", "-m", "base")
     git(tmp_path, "switch", "-q", "-c", "pipeline/REQ-account-rating")
@@ -119,8 +120,18 @@ FAILED_REPORT = {"status": 0, "result": {
         }}}}
 
 
+def allowed_gate(repo: Path, alias: str) -> None:
+    import check_org
+
+    check_org.gate(repo, alias, run=lambda argv, root: {"status": 0, "result": {"records": [
+        {"Id": "00D000000000001", "Name": "Dev", "OrganizationType": "Developer Edition", "IsSandbox": False}]}})
+
+
 @pytest.fixture()
-def fake_sf(monkeypatch):
+def fake_sf(monkeypatch, repo: Path):
+    # A recent allowed org gate for every pipeline org (G8); the gate has its own tests.
+    for alias in vr.load_config(repo)["aliases"]:
+        allowed_gate(repo, alias)
     calls: list[list[str]] = []
     responses: list[dict] = []
 
@@ -296,6 +307,7 @@ def test_task_target_org_is_where_it_validates(repo: Path, fake_sf) -> None:
     git(repo, "switch", "-q", "pipeline/REQ-account-rating")
     git(repo, "merge", "-q", "main")
     git(repo, "stash", "pop", "-q")
+    allowed_gate(repo, "agentforce-dev")
     path = repo / "tasks" / "REQ-account-rating.json"
     task = json.loads(path.read_text(encoding="utf-8"))
     task["target_org"] = "agentforce-dev"

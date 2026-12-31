@@ -69,6 +69,9 @@ def test_bad_extra_aliases_block(tmp_path: Path, extra) -> None:
 
 def test_repository_config_lists_agentforce_dev() -> None:
     cfg = json.loads((ROOT / "pipeline.config.json").read_text(encoding="utf-8"))
+    if "engine" in cfg:  # a client's construction repository (scripts/client_repo.py): its own org only
+        assert cfg["extraOrgAliases"] == []
+        return
     assert cfg["devOrgAlias"] == DEV
     assert cfg["extraOrgAliases"] == [EXTRA]
 

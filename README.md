@@ -68,6 +68,8 @@ that blocks anything outside the pipeline's lane and fails closed:
 | G5 | Only `ready` tasks are worked on; the PR is opened only after you say yes, and merged only by you | hook + schema |
 | G6 | Tests prove it: a test per criterion, ≥ 85 % per new class, CI green | plan + `check_scope.py`, validation (M4), CI |
 | G7 | Client data stays local (git-ignored) | `.gitignore` + gitleaks |
+| G8 | Never production: validation needs a recent org gate that found a sandbox, a Developer Edition or a trial org | `check_org.py` + `validate_run.py` |
+| G9 | A client's work lives in the client's private repository; a client folder's original document, map and restored report are sealed | `client_repo.py` (human only) + [`guard_client.py`](.claude/hooks/guard_client.py) |
 
 Examples of what the hook answers:
 
@@ -152,6 +154,7 @@ CI never authenticates to an org.
 | M5 | Closed loop with a real gap, re-checked by Org Assessment ([docs](docs/closed-loop.md), PRs #9–#10) |
 | M6 | Showcase: [csllabs.com](https://csllabs.com/salesforce.html) and [docs/runs.md](docs/runs.md) |
 | M7 | Extra org aliases for check-only validation: a task can name one as its `target_org` (PR #12). Not yet exercised with two different orgs |
+| v1.0.0 | Engine of [salesforce-delivery](https://github.com/csilva86/salesforce-delivery): org gate (never production), client construction repository from a tag (`client_repo.py`), sealed client folders, `gaps.json` tested against the product's contract ([docs/client-mode.md](docs/client-mode.md)) |
 
 ## License
 

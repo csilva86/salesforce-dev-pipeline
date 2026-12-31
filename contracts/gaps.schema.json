@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/csilva86/salesforce-delivery/schemas/v1/gaps.schema.json",
+  "title": "Org Assessment gaps.json",
+  "description": "Written by Org Assessment (checks/report.py, gaps()). This schema pins the shape the product and the pipeline read; Org Assessment's CI tests against it from M4.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "project",
+    "snapshot",
+    "requirements",
+    "generated_at",
+    "not_assessed",
+    "gaps"
+  ],
+  "properties": {
+    "project": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "snapshot": {
+      "type": "string",
+      "minLength": 1
+    },
+    "requirements": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "not_assessed": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "check_id",
+          "business_rule_id",
+          "area",
+          "severity",
+          "status",
+          "summary",
+          "recommendation",
+          "evidence"
+        ],
+        "properties": {
+          "check_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "business_rule_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "business_rule": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "area": {
+            "enum": [
+              "licenses-users",
+              "permissions",
+              "objects-config",
+              "automations",
+              "limits"
+            ]
+          },
+          "severity": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "enum": [
+              "not_met",
+              "partial"
+            ]
+          },
+          "what": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rule": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "recommendation": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array"
+          }
+        }
+      }
+    }
+  }
+}

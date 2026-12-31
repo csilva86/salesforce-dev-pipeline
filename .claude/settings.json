@@ -15,6 +15,7 @@
       "Bash(sf config set:*)",
       "Bash(sf alias set:*)",
       "Bash(sfdx:*)",
+      "Bash(python scripts/client_repo.py:*)",
       "Edit(.claude/**)",
       "Write(.claude/**)",
       "Edit(.github/**)",
@@ -36,6 +37,19 @@
             "command": "python",
             "args": [
               "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard_sf.py"
+            ],
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell|Read|Write|Edit|MultiEdit|NotebookEdit|NotebookRead|Grep|Glob|LS",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard_client.py"
             ],
             "onFailure": "block"
           }
